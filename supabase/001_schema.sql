@@ -35,7 +35,7 @@ begin
   select role into r from allowed_users where email = lower(new.email);
   if r is null then raise exception 'email not allowed'; end if;
   insert into profiles(id, role, display_name)
-  values (new.id, r, case r when 'owner' then 'بابا' else 'لوكه' end);
+  values (new.id, r, case r when 'owner' then 'عبود' else 'رورو' end);
   return new;
 end $$;
 create trigger on_auth_user_created before insert on auth.users
@@ -238,7 +238,7 @@ create policy theme_write on public.themes for all using (has_perm('theme')) wit
 
 create table public.relationship_settings (
   id boolean primary key default true check (id),   -- صف واحد فقط
-  started_on date, home_quote text not null default 'للوكه حبيبة قلب بابا، هنا مكان حكايتنا وكل حاجة حلوة بينا ♥',
+  started_on date, home_quote text not null default 'رورو حبيبة قلب بابا، هنا مكان حكايتنا وكل حاجة حلوة بينا ♥',
   little_world_text text not null default 'مكان يجمع حكايتنا، ضحكتنا، ذكرياتنا، وكل الكلام اللي مش عارفين نقوله.'
 );
 insert into public.relationship_settings default values;
