@@ -39,8 +39,8 @@ export default function Sections() {
         <div className="grid grid-cols-2 gap-3">
           <select name="kind" className="input">{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k} className="text-black">{v}</option>)}</select>
           <input name="accent_color" type="color" defaultValue="#f472b6" className="input h-12 p-1" aria-label="اللون" />
-          <select name="can_view" className="input"><option value="both" className="text-black">يشوفه الاتنين</option><option value="owner" className="text-black">بابا فقط</option><option value="partner" className="text-black">لوكه فقط</option></select>
-          <select name="can_write" className="input"><option value="both" className="text-black">يكتب فيه الاتنين</option><option value="owner" className="text-black">بابا فقط</option><option value="partner" className="text-black">لوكه فقط</option></select>
+          <select name="can_view" className="input"><option value="both" className="text-black">يشوفه الاتنين</option><option value="owner" className="text-black">عبود فقط</option><option value="partner" className="text-black">رورو فقط</option></select>
+          <select name="can_write" className="input"><option value="both" className="text-black">يكتب فيه الاتنين</option><option value="owner" className="text-black">بابا فقط</option><option value="partner" className="text-black">رورو فقط</option></select>
         </div><button className="btn w-full">حفظ</button></form>}
       {loading ? <p className="opacity-70 text-center">...</p> : list.length === 0 ? <p className="glass p-8 text-center opacity-80">مفيش أقسام لسه. ابدأ بأول قسم <Love /></p> :
         <div className="grid sm:grid-cols-2 gap-4">{list.map(s => (
