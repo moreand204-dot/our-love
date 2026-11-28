@@ -19,14 +19,14 @@ declare r text;
 begin
   select role into r from allowed_users where email = lower(new.email);
   insert into profiles(id, role, display_name)
-  values (new.id, r, case r when 'owner' then 'بابا' else 'لوكه' end);
+  values (new.id, r, case r when 'owner' then 'عبود' else 'رورو' end);
   return new;
 end $$;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.create_profile_for_user();
 -- لو أنشأت المستخدمين قبل هذا الإصلاح وبقوا بلا ملف:
 insert into public.profiles(id, role, display_name)
-select u.id, a.role, case a.role when 'owner' then 'بابا' else 'لوكه' end
+select u.id, a.role, case a.role when 'owner' then 'عبود' else 'رورو' end
 from auth.users u join public.allowed_users a on a.email = lower(u.email)
 where not exists (select 1 from public.profiles p where p.id = u.id);
 
