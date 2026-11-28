@@ -19,7 +19,7 @@ export default function Login() {
     <main className="min-h-screen grid place-items-center p-5">
       <form onSubmit={submit} className="glass w-full max-w-sm p-7 space-y-4">
         <h1 className="text-2xl font-bold text-center">OUR LOVE <Love /></h1>
-        <p className="text-center text-sm opacity-70">بابا &amp; لوكه — عالم صغير لينا إحنا الاتنين</p>
+        <p className="text-center text-sm opacity-70">بابا &amp; رورو — عالم صغير لينا إحنا الاتنين</p>
         {!configured && <p className="text-xs text-amber-300">متغيرات Supabase غير مضبوطة (.env).</p>}
         <input className="input" type="email" dir="ltr" placeholder="البريد الإلكتروني" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} />
         <input className="input" type="password" dir="ltr" placeholder="كلمة المرور" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} />
@@ -28,4 +28,5 @@ export default function Login() {
         {msg && <p role="alert" className={`text-sm text-center ${msg.ok?'text-emerald-300':'text-rose-300'}`}>{msg.t}</p>}
       </form>
     </main>)
+}
 }
