@@ -238,7 +238,7 @@ create policy theme_write on public.themes for all using (has_perm('theme')) wit
 
 create table public.relationship_settings (
   id boolean primary key default true check (id),   -- صف واحد فقط
-  started_on date, home_quote text not null default 'رورو حبيبة قلب بابا، هنا مكان حكايتنا وكل حاجة حلوة بينا ♥',
+  started_on date, home_quote text not null default 'لعبود حبيبة قلب عبود، هنا مكان حكايتنا وكل حاجة حلوة بينا ♥',
   little_world_text text not null default 'مكان يجمع حكايتنا، ضحكتنا، ذكرياتنا، وكل الكلام اللي مش عارفين نقوله.'
 );
 insert into public.relationship_settings default values;
