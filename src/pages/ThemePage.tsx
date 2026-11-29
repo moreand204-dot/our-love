@@ -1,4 +1,4 @@
-للوكهt { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { PRESETS, Tokens, applyTheme, cached, loadTheme } from '../lib/theme'
@@ -30,6 +30,6 @@ export default function ThemePage() {
           <button className="glass px-4" onClick={() => { if (saved.current) { setT(saved.current); applyTheme(saved.current) } }}>تراجع</button></div>
         {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{msg.s}</p>}
       </section>
-      <div className="glass p-5 text-center"><p className="font-bold" style={{ color: 'var(--secondary)' }}>معاينة بطاقة</p><p className="text-sm opacity-80">رورو حبيبة قلب بابا <Love /></p></div>
+      <div className="glass p-5 text-center"><p className="font-bold" style={{ color: 'var(--secondary)' }}>معاينة بطاقة</p><p className="text-sm opacity-80">لعبود حبيبة قلب عبود <Love /></p></div>
     </main>)
 }
