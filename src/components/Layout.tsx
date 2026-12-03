@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../lib/supabase'
 import Player from './Player'
+import LiquidNav from './LiquidNav'
 import { loadTheme } from '../lib/theme'
 import { Home, Sparkles, MessageCircle, Image as ImageIcon, Bell, Settings, Heart, type LucideIcon } from 'lucide-react'
 const items: { to: string; label: string; icon: LucideIcon }[] = [
@@ -36,8 +37,8 @@ export default function Layout() {
         <p className="font-bold text-lg mb-3 flex items-center gap-2"><Heart className="w-5 h-5 text-pink-400" fill="currentColor" aria-hidden /> OUR LOVE</p>{items.map(link)}
         <div className="mt-auto text-sm opacity-70">{me?.display_name}<button onClick={signOut} className="block underline mt-1">خروج</button></div>
       </aside>
-      <div className="flex-1 min-w-0"><Outlet /></div>
+      <div className="flex-1 min-w-0"><Suspense fallback={<p className="p-10 text-center opacity-60">...</p>}><Outlet /></Suspense></div>
       <Player />
-      <nav className="md:hidden fixed bottom-0 inset-x-0 glass rounded-b-none flex justify-around py-1" style={{ paddingBottom: 'calc(.25rem + env(safe-area-inset-bottom))' }}>{items.map(link)}</nav>
+      <LiquidNav items={items.filter(i => i.to !== '/settings')} side={items.find(i => i.to === '/settings')!} unread={unread} />
     </div>)
 }

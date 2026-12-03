@@ -41,6 +41,6 @@ export default function Player() {
           <button onClick={() => setList(!list)} aria-label="القائمة"><ListMusic className="w-5 h-5" strokeWidth={1.75} /></button><button onClick={() => toggleOn(false)} aria-label="إخفاء" className="opacity-60"><X className="w-5 h-5" strokeWidth={1.75} /></button></div>
         <div className="flex items-center gap-2 text-[10px] opacity-70"><span>{fmt(t)}</span>
           <input type="range" min="0" max={dur || 0} value={t} onChange={e => { if (a.current) a.current.currentTime = +e.target.value }} className="flex-1" aria-label="التقدم" /><span>{fmt(dur || 0)}</span></div>
-      </div>) : <button onClick={() => toggleOn(true)} className={`fixed z-40 glass px-3 py-2 ${onChat ? 'left-3 top-20 md:top-auto md:left-auto md:right-3' : 'right-3 bottom-[calc(4.2rem+env(safe-area-inset-bottom))]'} md:bottom-4`} aria-label="تفعيل الموسيقى"><Music className="w-5 h-5" strokeWidth={1.75} /></button>)}
+      </div>) : <button onClick={() => toggleOn(true)} className={`fixed z-40 glass px-3 py-2 ${onChat ? 'left-3 top-20 md:top-auto md:left-auto md:right-3' : 'right-3 bottom-[calc(5.9rem+env(safe-area-inset-bottom))]'} md:bottom-4`} aria-label="تفعيل الموسيقى"><Music className="w-5 h-5" strokeWidth={1.75} /></button>)}
   </>)
 }

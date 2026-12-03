@@ -68,7 +68,7 @@ export default function Journey() {
         <button onClick={() => setAsc(!asc)} className="glass px-4 flex items-center gap-2 text-sm" aria-label="عكس الترتيب"><ArrowDownUp className="w-4 h-4" aria-hidden />{asc ? 'الأقدم أولًا' : 'الأحدث أولًا'}</button></div>
       {adding && <form onSubmit={add} className="glass p-4 space-y-3">
         <input name="title" className="input" placeholder="إيه اللي حصل؟" required maxLength={100} />
-        <textarea name="description" className="input min-h-20" placeholder="احكي اللحظة (اختياري)" maxLength={600} />
+        <textarea name="description" className="input min-h-20" placeholder="احكي اللحظة (اختياري)" maxLength={20000} />
         <div className="grid grid-cols-2 gap-3"><DatePicker name="date" placeholder="امتى؟" required /><Select name="kind" title="نوع اللحظة" options={KINDS.map(k => ({ value: k.value, label: k.label }))} defaultValue="moment" /></div>
         <FilePicker name="photo" accept="image/jpeg,image/png,image/webp" label="صورة للّحظة (اختياري)" />
         <button className="btn w-full" disabled={busy}>{busy ? 'جاري الحفظ...' : 'حفظ في رحلتنا'}</button>{msg && <p role="alert" className="text-rose-300 text-sm">{msg}</p>}</form>}

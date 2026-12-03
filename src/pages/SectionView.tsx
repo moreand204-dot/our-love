@@ -36,7 +36,7 @@ export default function SectionView() {
       <header style={{ borderRight: `4px solid ${sec.accent_color}` }} className="pr-3"><h1 className="text-xl font-bold">{sec.title}</h1><p className="text-sm opacity-70">{sec.description}</p></header>
       {canWrite ? <form onSubmit={add} className="glass p-4 space-y-3">
         <input name="title" className="input" placeholder="العنوان" maxLength={120} />
-        <textarea name="body" className="input min-h-28" placeholder="اكتب هنا..." required maxLength={10000} />
+        <textarea name="body" className="input min-h-28" placeholder="اكتب هنا..." required maxLength={20000} />
         <div className="flex gap-3"><select name="visibility" className="input w-auto"><option value="shared" className="text-black">مشترك</option><option value="private" className="text-black">خاص بيا</option></select>
           <button className="btn flex-1" disabled={busy}>{busy ? '...' : 'نشر'}</button></div>
         {msg && <p role="alert" className="text-rose-300 text-sm">{msg}</p>}</form>

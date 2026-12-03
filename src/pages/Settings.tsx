@@ -43,7 +43,7 @@ export default function Settings() {
         <input name="display_name" className="input" defaultValue={me?.display_name} maxLength={40} placeholder="اسم العرض" />
         <input name="bio" className="input" defaultValue={me?.bio} maxLength={200} placeholder="وصف شخصي" />
         <FilePicker name="avatar" accept="image/jpeg,image/png,image/webp" label="صورتي الشخصية (اختياري)" />
-        <textarea name="words" className="input min-h-24" defaultValue={me?.words_for_you} maxLength={1000} placeholder="كلماتي ليك" />
+        <textarea name="words" className="input min-h-24" defaultValue={me?.words_for_you} maxLength={20000} placeholder="كلماتي ليك" />
         <button className="btn w-full">حفظ</button></form>
       {rs && <form onSubmit={saveRs} className="glass p-5 space-y-3"><h2 className="font-bold">الموقع</h2>
         <div className="text-sm opacity-80 space-y-1"><p>تاريخ بداية الحكاية</p><DatePicker name="started_on" defaultValue={rs.started_on} placeholder="اختار يوم ما بدأت حكايتنا" /></div>

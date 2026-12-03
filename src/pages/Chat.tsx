@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
-import { Check, CheckCheck, Circle, Mic, Camera, Image as ImageIcon, X, TriangleAlert, Clock, Pause } from 'lucide-react'
+import { Check, CheckCheck, Circle, Mic, Camera, Image as ImageIcon, X, TriangleAlert, Clock, Pause, Smile, SendHorizontal, Keyboard } from 'lucide-react'
+import Avatar from '../components/Avatar'
+import EmojiPicker from '../components/EmojiPicker'
 import Love from '../components/Love'
 import VoicePlayer from '../components/ui/VoicePlayer'
 
@@ -10,6 +12,12 @@ type Msg = { id: string; client_id: string; sender_id: string; body: string | nu
   delivered_at: string | null; read_at: string | null; deleted_at: string | null; created_at: string; message_attachments?: Att[] }
 type Pending = { client_id: string; body: string; reply_to: string | null; failed: boolean }
 const SEL = '*, message_attachments(*)'
+const MAX = 20000, COLLAPSE = 900
+const dayLabel = (iso: string) => { const d = new Date(iso), t = new Date(), y = new Date(); y.setDate(t.getDate() - 1); const same = (a: Date, b: Date) => a.toDateString() === b.toDateString(); return same(d, t) ? 'النهارده' : same(d, y) ? 'امبارح' : d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }) }
+function LongText({ text }: { text: string }) {
+  const [open, setOpen] = useState(false), long = text.length > COLLAPSE
+  return <p dir="auto" className="whitespace-pre-wrap break-words">{long && !open ? text.slice(0, COLLAPSE).trimEnd() + '…' : text}{long && <button className="block mt-1 text-sm font-bold" style={{ color: 'var(--primary)' }} onClick={() => setOpen(!open)}>{open ? 'عرض أقل' : `قراءة المزيد (${text.length.toLocaleString('ar-EG')} حرف)`}</button>}<span className="inline-block w-[4.8rem]" aria-hidden /></p>
+}
 
 function Media({ att, mine }: { att: Att; mine?: boolean }) {
   const [url, setUrl] = useState<string>()
@@ -30,7 +38,8 @@ export default function Chat() {
   const [rec, setRec] = useState<'idle' | 'rec' | 'paused'>('idle'), [secs, setSecs] = useState(0)
   const chRef = useRef<ReturnType<typeof supabase.channel> | null>(null)
   const recRef = useRef<MediaRecorder | null>(null), chunks = useRef<Blob[]>([]), recMime = useRef(''), sendOnStop = useRef(true), lastTyping = useRef(0)
-  const endRef = useRef<HTMLDivElement>(null), pendRef = useRef(pending)
+  const endRef = useRef<HTMLDivElement>(null), pendRef = useRef(pending), taRef = useRef<HTMLTextAreaElement>(null)
+  const [emoji, setEmoji] = useState(false), [menu, setMenu] = useState<string | null>(null), anim = useRef<Set<string>>(new Set()), known = useRef<Set<string>>(new Set()), ready = useRef(false)
   pendRef.current = pending
 
   const upsert = useCallback((m: Msg) => setMsgs(list => {
@@ -41,6 +50,7 @@ export default function Chat() {
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('messages').select(SEL).order('created_at', { ascending: false }).limit(60)
     if (error) setErr('تعذّر تحميل الرسائل.'); else setMsgs(((data as Msg[]) ?? []).reverse())
+    setTimeout(() => { ready.current = true }, 800)
   }, [])
 
   useEffect(() => { localStorage.setItem(pKey, JSON.stringify(pending)) }, [pending, pKey])
@@ -67,7 +77,9 @@ export default function Chat() {
     }
     mark(); document.addEventListener('visibilitychange', mark); return () => document.removeEventListener('visibilitychange', mark)
   }, [msgs, me])
-  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }) }, [msgs.length, pending.length])
+  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end', behavior: ready.current ? 'smooth' : 'auto' }) }, [msgs.length, pending.length, typing])
+  useLayoutEffect(() => { const t = taRef.current; if (!t) return; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, innerHeight * 0.4) + 'px' }, [text, rec])
+  function addEmoji(e: string) { const t = taRef.current, a = t?.selectionStart ?? text.length, b = t?.selectionEnd ?? text.length, v = text.slice(0, a) + e + text.slice(b); typed(v); requestAnimationFrame(() => { t?.focus(); t?.setSelectionRange(a + e.length, a + e.length) }) }
 
   async function push(p: Pending) {
     const { data, error } = await supabase.from('messages').insert({ client_id: p.client_id, sender_id: me!.id, body: p.body, kind: 'text', reply_to: p.reply_to }).select(SEL).single()
@@ -77,8 +89,9 @@ export default function Chat() {
   }
   function send() {
     const body = text.trim(); if (!body) return
+    if (body.length > MAX) return setErr(`الرسالة أطول من ${MAX.toLocaleString('ar-EG')} حرف.`)
     const p: Pending = { client_id: crypto.randomUUID(), body, reply_to: reply?.id ?? null, failed: false }
-    setPending(l => [...l, p]); setText(''); setReply(null); push(p)
+    setPending(l => [...l, p]); setText(''); setReply(null); setEmoji(false); setErr(''); push(p)
   }
   useEffect(() => { // إعادة المحاولة عند عودة الاتصال (نفس client_id يمنع التكرار)
     const f = () => pendRef.current.forEach(p => push({ ...p })); addEventListener('online', f); return () => removeEventListener('online', f)
@@ -126,53 +139,73 @@ export default function Chat() {
   async function del(m: Msg) { if (confirm('حذف الرسالة للطرفين؟')) await supabase.from('messages').update({ deleted_at: new Date().toISOString() }).eq('id', m.id) }
   const tick = (m: Msg) => m.read_at ? <CheckCheck className="w-4 h-4" style={{ color: '#7dd3fc' }} strokeWidth={2} aria-label="تمت القراءة" /> : m.delivered_at ? <CheckCheck className="w-4 h-4" strokeWidth={2} aria-label="تم التسليم" /> : <Check className="w-4 h-4" strokeWidth={2} aria-label="تم الإرسال" />
   const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+  const hasText = !!text.trim()
+  const status = typing ? <span className="inline-flex items-center gap-1" style={{ color: 'var(--primary)' }}>بيكتب الآن<span className="wa-dots" aria-hidden><span /><span /><span /></span></span> : online ? 'متصل' : 'جاري الاتصال...'
 
-  return (
-    <div className="flex flex-col h-[calc(100dvh-4.5rem)] md:h-screen max-w-2xl mx-auto">
-      <header className="glass rounded-t-none p-3 flex items-center justify-between">
-        <div><p className="font-bold">{partner?.display_name ?? 'الشات'}</p><p className="text-xs opacity-70">{typing ? 'بيكتب الآن...' : ''}</p></div>
-        <span className={`text-xs ${online ? 'text-emerald-300' : 'text-amber-300'}`}><Circle className="inline-block w-2.5 h-2.5 ml-1.5 align-[-0.05em]" fill={online ? 'currentColor' : 'none'} strokeWidth={2.5} aria-hidden />{online ? 'متصل' : 'غير متصل — الرسائل هتتبعت لما الاتصال يرجع'}</span>
-      </header>
-      <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2">
+  const listNodes = useMemo(() => (<>
         {msgs.length === 0 && pending.length === 0 && <p className="m-auto opacity-70 text-sm">ابدأ أول رسالة <Love /></p>}
-        {msgs.map(m => {
-          const mine = m.sender_id === me!.id, orig = m.reply_to ? msgs.find(x => x.id === m.reply_to) : null
+        {msgs.map((m, i) => {
+          const mine = m.sender_id === me!.id, orig = m.reply_to ? msgs.find(x => x.id === m.reply_to) : null, prev = msgs[i - 1]
+          const newDay = !prev || new Date(prev.created_at).toDateString() !== new Date(m.created_at).toDateString(), tail = newDay || prev.sender_id !== m.sender_id
+          if (!known.current.has(m.id)) { known.current.add(m.id); if (ready.current) anim.current.add(m.id) }
           return (
-            <div key={m.id} className={`max-w-[85%] ${mine ? 'self-start' : 'self-end'}`}>
-              <div className="glass px-3 py-2 space-y-1" style={mine ? { background: 'rgba(244,114,182,.22)' } : undefined}>
-                {orig && <p className="text-xs opacity-70 border-r-2 pr-2 truncate" style={{ borderColor: 'var(--primary)' }}>{orig.deleted_at ? 'رسالة محذوفة' : orig.body ?? (orig.kind === 'voice' ? <><Mic className="inline-block w-3.5 h-3.5 ml-1" aria-hidden />صوتية</> : <><ImageIcon className="inline-block w-3.5 h-3.5 ml-1" aria-hidden />صورة</>)}</p>}
-                {m.deleted_at ? <p className="text-sm opacity-60">تم حذف الرسالة</p> : <>
-                  {m.message_attachments?.map(a => <Media key={a.id} att={a} mine={mine} />)}
-                  {m.body && <p className="whitespace-pre-wrap break-words">{m.body}</p>}</>}
-                <p className="text-[10px] opacity-60 flex gap-2 justify-end">{new Date(m.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}{mine && tick(m)}</p>
+            <div key={m.id} className="flex flex-col">
+              {newDay && <span className="wa-day">{dayLabel(m.created_at)}</span>}
+              <div className={`wa-row ${mine ? 'mine self-start' : 'theirs self-end'} max-w-[86%] ${tail ? 'mt-2' : 'mt-0.5'} ${anim.current.has(m.id) ? 'wa-in' : ''}`}>
+                <div className={`wa-bubble ${mine ? 'mine' : 'theirs'} ${tail ? 'tail' : ''}`} onClick={e => { e.stopPropagation(); setMenu(menu === m.id ? null : m.id) }}>
+                  {orig && <p className="text-xs opacity-75 border-r-2 pr-2 mb-1 truncate rounded-sm bg-black/15 py-1" style={{ borderColor: 'var(--primary)' }}>{orig.deleted_at ? 'رسالة محذوفة' : orig.body ?? (orig.kind === 'voice' ? 'رسالة صوتية' : 'صورة')}</p>}
+                  {m.deleted_at ? <p className="text-sm opacity-60 italic">تم حذف الرسالة</p> : <>
+                    {m.message_attachments?.map(a => <Media key={a.id} att={a} mine={mine} />)}
+                    {m.body && <LongText text={m.body} />}</>}
+                  <span className={m.body && !m.deleted_at ? 'wa-meta' : 'flex justify-end items-center gap-1 text-[10.5px] opacity-70'}>{new Date(m.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}{mine && !m.deleted_at && tick(m)}</span>
+                </div>
+                {menu === m.id && !m.deleted_at && <div className="flex gap-4 text-xs px-2 mt-1 wa-in" onClick={e => e.stopPropagation()}>
+                  <button onClick={() => { setReply(m); setMenu(null); taRef.current?.focus() }}>رد</button>
+                  {m.body && <button onClick={() => { navigator.clipboard?.writeText(m.body!); setMenu(null) }}>نسخ</button>}
+                  {mine && <button className="text-rose-300" onClick={() => { setMenu(null); del(m) }}>حذف</button>}</div>}
               </div>
-              {!m.deleted_at && <div className="flex gap-3 text-[11px] opacity-60 px-1 mt-0.5">
-                <button onClick={() => setReply(m)}>رد</button>
-                {m.body && <button onClick={() => navigator.clipboard?.writeText(m.body!)}>نسخ</button>}
-                {mine && <button onClick={() => del(m)}>حذف</button>}</div>}
             </div>)
         })}
         {pending.map(p => (
-          <div key={p.client_id} className="max-w-[85%] self-start glass px-3 py-2 opacity-70">
-            <p className="whitespace-pre-wrap">{p.body}</p>
-            <p className="text-[10px]">{p.failed ? <button className="text-rose-300" onClick={() => { setPending(l => l.map(x => x.client_id === p.client_id ? { ...x, failed: false } : x)); push(p) }}><TriangleAlert className="inline-block w-3 h-3 ml-1" aria-hidden />لم تُرسل — إعادة المحاولة</button> : <><Clock className="inline-block w-3 h-3 ml-1" aria-hidden />جاري الإرسال</>}</p>
+          <div key={p.client_id} className="wa-row mine self-start max-w-[86%] mt-0.5 wa-in">
+            <div className="wa-bubble mine opacity-80"><LongText text={p.body} />
+              <span className="wa-meta">{p.failed ? <button className="text-rose-300 flex items-center gap-1" onClick={() => { setPending(l => l.map(x => x.client_id === p.client_id ? { ...x, failed: false } : x)); push(p) }}><TriangleAlert className="w-3.5 h-3.5" aria-hidden />أعد المحاولة</button> : <Clock className="w-3.5 h-3.5" aria-label="جاري الإرسال" />}</span></div>
           </div>))}
+        {typing && <div className="wa-row theirs self-end mt-2 wa-in"><div className="wa-bubble theirs tail px-3 py-2.5 wa-dots" aria-label="بيكتب"><span /><span /><span /></div></div>}
+  </>), [msgs, pending, typing, menu, me?.id])
+
+  return (
+    <div className="wa-chat flex flex-col h-[calc(100dvh-5.6rem-env(safe-area-inset-bottom))] md:h-screen max-w-2xl mx-auto">
+      <header className="glass glass-blur rounded-t-none p-2.5 flex items-center gap-3">
+        <Avatar path={partner?.avatar_path} name={partner?.display_name ?? '؟'} size={42} />
+        <div className="min-w-0 flex-1"><p className="font-bold leading-tight truncate">{partner?.display_name ?? 'الشات'}</p><p className={`text-xs ${online || typing ? '' : 'text-amber-300'} opacity-80`}>{status}</p></div>
+      </header>
+      <div className="flex-1 overflow-y-auto px-3 py-2 flex flex-col" onClick={() => { setMenu(null); setEmoji(false) }}>
+        {listNodes}
         <div ref={endRef} />
       </div>
-      {err && <p role="alert" className="text-rose-300 text-xs px-4">{err}</p>}
-      {reply && <div className="glass rounded-none px-4 py-1 text-xs flex justify-between"><span className="truncate">رد على: {reply.body ?? 'مرفق'}</span><button onClick={() => setReply(null)} aria-label="إلغاء الرد"><X className="w-4 h-4" /></button></div>}
-      <footer className="glass rounded-b-none p-2 flex items-end gap-2">
+      {err && <p role="alert" className="text-rose-300 text-xs px-4 py-1">{err}</p>}
+      {reply && <div className="glass rounded-none px-4 py-1.5 text-xs flex justify-between items-center border-r-4" style={{ borderRightColor: 'var(--primary)' }}><span className="truncate">رد على: {reply.body ?? 'مرفق'}</span><button onClick={() => setReply(null)} aria-label="إلغاء الرد"><X className="w-4 h-4" /></button></div>}
+      {emoji && rec === 'idle' && <EmojiPicker onPick={addEmoji} />}
+      <footer className="relative px-2 pt-1.5 pb-2 flex items-end gap-2">
         {rec === 'idle' ? <>
-          <label className="cursor-pointer p-2" aria-label="كاميرا"><Camera className="w-6 h-6" strokeWidth={1.75} /><input type="file" accept="image/*" capture="environment" hidden onChange={e => { pickImage(e.target.files?.[0]); e.target.value = '' }} /></label>
-          <label className="cursor-pointer p-2" aria-label="معرض الصور"><ImageIcon className="w-6 h-6" strokeWidth={1.75} /><input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => { pickImage(e.target.files?.[0]); e.target.value = '' }} /></label>
-          <textarea className="input flex-1 max-h-28" rows={1} placeholder="اكتب رسالة..." value={text} onChange={e => typed(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth >= 768) { e.preventDefault(); send() } }} />
-          {text.trim() ? <button className="btn" onClick={send}>إرسال</button> : <button className="p-2 text-xl" onClick={startRec} aria-label="تسجيل صوتي"><Mic className="w-6 h-6" strokeWidth={1.75} /></button>}
+          <div className="wa-field">
+            <button type="button" className="p-2 opacity-80 self-end" aria-label={emoji ? 'لوحة المفاتيح' : 'إيموجي'} onClick={() => { setEmoji(!emoji); if (emoji) taRef.current?.focus() }}>{emoji ? <Keyboard className="w-6 h-6" strokeWidth={1.75} /> : <Smile className="w-6 h-6" strokeWidth={1.75} />}</button>
+            <textarea ref={taRef} className="wa-text" rows={1} dir="auto" placeholder="اكتب رسالة..." value={text} maxLength={MAX} onChange={e => typed(e.target.value)} onFocus={() => setEmoji(false)}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth >= 768) { e.preventDefault(); send() } }} />
+            <label className="cursor-pointer p-2 opacity-80 self-end" aria-label="معرض الصور"><ImageIcon className="w-6 h-6" strokeWidth={1.75} /><input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => { pickImage(e.target.files?.[0]); e.target.value = '' }} /></label>
+            <label className={`wa-cam cursor-pointer p-2 opacity-80 self-end ${hasText ? 'hide' : ''}`} aria-label="كاميرا"><Camera className="w-6 h-6" strokeWidth={1.75} /><input type="file" accept="image/*" capture="environment" hidden onChange={e => { pickImage(e.target.files?.[0]); e.target.value = '' }} /></label>
+          </div>
+          <button type="button" className="wa-send" onClick={hasText ? send : startRec} aria-label={hasText ? 'إرسال' : 'تسجيل صوتي'}>
+            <Mic className={`wa-ic w-6 h-6 ${hasText ? 'out' : ''}`} strokeWidth={1.9} />
+            <SendHorizontal className={`wa-ic send w-6 h-6 ${hasText ? '' : 'out'}`} style={{ transform: hasText ? 'scaleX(-1)' : undefined }} strokeWidth={1.9} />
+          </button>
         </> : <>
-          <span className="flex-1 text-sm">{rec === 'rec' ? <Circle className="inline-block w-3 h-3 text-red-500" fill="currentColor" aria-hidden /> : <Pause className="inline-block w-4 h-4" aria-hidden />} {fmt(secs)}</span>
-          <button className="p-2" onClick={togglePause}>{rec === 'rec' ? 'إيقاف مؤقت' : 'متابعة'}</button>
-          <button className="p-2 text-rose-300" onClick={() => stopRec(false)}>إلغاء</button>
-          <button className="btn" onClick={() => stopRec(true)}>إرسال</button></>}
+          <div className="wa-field items-center px-4 py-2.5 gap-3"><span className="flex-1 text-sm flex items-center gap-2">{rec === 'rec' ? <Circle className="w-3 h-3 text-red-500 animate-pulse" fill="currentColor" aria-hidden /> : <Pause className="w-4 h-4" aria-hidden />}<span className="tabular-nums">{fmt(secs)}</span></span>
+            <button className="text-sm opacity-90" onClick={togglePause}>{rec === 'rec' ? 'إيقاف مؤقت' : 'متابعة'}</button>
+            <button className="text-sm text-rose-300" onClick={() => stopRec(false)}>إلغاء</button></div>
+          <button type="button" className="wa-send" onClick={() => stopRec(true)} aria-label="إرسال"><SendHorizontal className="w-6 h-6" style={{ transform: 'scaleX(-1)' }} strokeWidth={1.9} /></button></>}
+        {text.length > 15000 && <span className="absolute bottom-[4.2rem] left-4 text-[11px] opacity-70">{text.length.toLocaleString('ar-EG')} / {MAX.toLocaleString('ar-EG')}</span>}
       </footer>
     </div>)
 }

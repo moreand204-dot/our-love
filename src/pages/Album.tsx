@@ -71,7 +71,7 @@ export default function AlbumPage() {
       {adding && <form onSubmit={upload} className="glass p-4 space-y-3">
         <FilePicker name="file" kind="media" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" label="اختار صورة أو فيديو" required />
         <input name="title" className="input" placeholder="عنوان" maxLength={80} />
-        <input name="description" className="input" placeholder="وصف الذكرى" maxLength={300} />
+        <textarea name="description" className="input min-h-20" placeholder="وصف الذكرى" maxLength={20000} />
         <div className="grid grid-cols-2 gap-3"><DatePicker name="taken_on" placeholder="تاريخ الذكرى" />
           <Select name="album_id" title="الألبوم" options={[{ value: '', label: 'بدون ألبوم' }, ...albums.map(a => ({ value: a.id, label: a.title }))]} /></div>
         <button className="btn w-full" disabled={busy}>{busy ? 'جاري الرفع... (الفيديو ممكن ياخد وقت)' : 'رفع'}</button></form>}
@@ -84,7 +84,7 @@ export default function AlbumPage() {
       {loading ? <p className="text-center opacity-70">...</p> : shown.length === 0 ? <p className="glass p-8 text-center opacity-80">مفيش حاجة هنا لسه. ضيف أول ذكرى <Love /></p> :
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">{shown.map((p, i) => { const v = p.kind === 'video', src = v ? (p.thumb_path ? urls[p.thumb_path] : undefined) : urls[p.path]
           return <button key={p.id} onClick={() => setOpen(i)} className="relative aspect-square overflow-hidden rounded-2xl glass group">
-            {src ? <img src={src} loading="lazy" alt={p.title} className="w-full h-full object-cover transition-transform duration-300 group-active:scale-105" /> : <div className="w-full h-full grid place-items-center" style={{ background: 'linear-gradient(135deg,rgba(244,114,182,.25),rgba(167,139,250,.25))' }}>{v && <Film className="w-8 h-8 opacity-60" />}</div>}
+            {src ? <img src={src} loading="lazy" decoding="async" alt={p.title} className="w-full h-full object-cover transition-transform duration-300 group-active:scale-105" /> : <div className="w-full h-full grid place-items-center" style={{ background: 'linear-gradient(135deg,rgba(244,114,182,.25),rgba(167,139,250,.25))' }}>{v && <Film className="w-8 h-8 opacity-60" />}</div>}
             {v && <span className="absolute top-2 left-2 w-8 h-8 rounded-full bg-black/55 backdrop-blur grid place-items-center"><Play className="w-4 h-4 ml-0.5" fill="currentColor" aria-hidden /></span>}
             {p.title && <span className="absolute inset-x-0 bottom-0 px-2.5 pb-2 pt-6 text-xs text-right truncate" style={{ background: 'linear-gradient(transparent,rgba(0,0,0,.65))' }}>{p.title}</span>}</button> })}</div>}
       {cur && <div className="fixed inset-0 z-50 bg-black/90 flex flex-col" role="dialog" aria-modal
@@ -96,7 +96,7 @@ export default function AlbumPage() {
           {shown.length > 1 && <><button onClick={() => go(-1)} aria-label="السابق" className="hidden md:grid absolute right-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/10 place-items-center"><ChevronRight className="w-6 h-6" /></button>
             <button onClick={() => go(1)} aria-label="التالي" className="hidden md:grid absolute left-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/10 place-items-center"><ChevronLeft className="w-6 h-6" /></button></>}</div>
         <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-2 max-w-xl w-full mx-auto">
-          {editing ? <form onSubmit={saveEdit} className="space-y-2"><input name="title" defaultValue={cur.title} className="input" placeholder="عنوان" maxLength={80} /><input name="description" defaultValue={cur.description} className="input" placeholder="وصف" maxLength={300} />
+          {editing ? <form onSubmit={saveEdit} className="space-y-2"><input name="title" defaultValue={cur.title} className="input" placeholder="عنوان" maxLength={80} /><textarea name="description" defaultValue={cur.description} className="input min-h-20" placeholder="وصف" maxLength={20000} />
             <DatePicker name="taken_on" defaultValue={cur.taken_on} placeholder="تاريخ الذكرى" />
             <div className="flex gap-2"><button className="btn flex-1 flex items-center justify-center gap-1"><Check className="w-4 h-4" />حفظ</button><button type="button" onClick={() => setEditing(false)} className="glass px-4">إلغاء</button></div></form> : <>
             {cur.title && <h2 className="font-bold">{cur.title}</h2>}{cur.description && <p className="text-sm opacity-80">{cur.description}</p>}

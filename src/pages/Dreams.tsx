@@ -31,7 +31,7 @@ export default function Dreams() {
       {list.length > 0 && <section className="glass p-4 space-y-2"><div className="flex justify-between text-sm"><span>اتحقق {done.length.toLocaleString('ar-EG')} من {list.length.toLocaleString('ar-EG')}</span><b>{pct.toLocaleString('ar-EG')}٪</b></div>
         <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'linear-gradient(90deg,var(--primary),var(--accent))', transition: 'width .5s' }} /></div></section>}
       <form onSubmit={add} className="glass p-4 space-y-3"><input name="title" className="input" placeholder="حلم أو حاجة نفسنا نعملها سوا..." required maxLength={120} />
-        <input name="note" className="input" placeholder="تفاصيل (اختياري)" maxLength={300} /><button className="btn w-full">إضافة للأحلام</button>{msg && <p role="alert" className="text-rose-300 text-sm">{msg}</p>}</form>
+        <input name="note" className="input" placeholder="تفاصيل (اختياري)" maxLength={20000} /><button className="btn w-full">إضافة للأحلام</button>{msg && <p role="alert" className="text-rose-300 text-sm">{msg}</p>}</form>
       {loading ? <p className="text-center opacity-70">...</p> : list.length === 0 ? <p className="glass p-8 text-center opacity-80">اكتبوا أول حلم لكم <Love /></p> : <>
         {todo.length > 0 && <section className="space-y-2"><h2 className="text-sm opacity-70">لسه جاية</h2>{todo.map(row)}</section>}
         {done.length > 0 && <section className="space-y-2"><h2 className="text-sm opacity-70">اتحققت</h2>{done.map(row)}</section>}</>}

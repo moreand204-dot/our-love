@@ -1,4 +1,3 @@
--- OUR LOVE — Phase 11: أحلامنا + زر "وحشتني" (شغّله بعد 009)
 create table if not exists public.dreams (
   id uuid primary key default gen_random_uuid(),
   title text not null check (char_length(title) between 1 and 120),
@@ -8,11 +7,14 @@ create table if not exists public.dreams (
   created_at timestamptz not null default now()
 );
 alter table public.dreams enable row level security;
+drop policy if exists dr_read on public.dreams;
 create policy dr_read on public.dreams for select using (is_member());
+drop policy if exists dr_ins on public.dreams;
 create policy dr_ins  on public.dreams for insert with check (is_member() and created_by = auth.uid());
+drop policy if exists dr_upd on public.dreams;
 create policy dr_upd  on public.dreams for update using (is_member()) with check (is_member());
+drop policy if exists dr_del on public.dreams;
 create policy dr_del  on public.dreams for delete using (created_by = auth.uid());
--- الطرف الآخر يقدر يعلّم الحلم "اتحقق" فقط، ولا يعدّل نصه
 create or replace function public.guard_dream_update() returns trigger language plpgsql as $$
 begin
   if current_user = 'authenticated' and old.created_by <> auth.uid()
@@ -21,8 +23,6 @@ begin
 end $$;
 drop trigger if exists dream_guard on public.dreams;
 create trigger dream_guard before update on public.dreams for each row execute function public.guard_dream_update();
-
--- "وحشتني": إشعار للطرف الآخر (مع حد كل 30 ثانية لمنع الإزعاج)
 create or replace function public.send_miss_you() returns void
 language plpgsql security definer set search_path = public as $$
 declare p uuid;

@@ -38,7 +38,7 @@ export default function Surprises() {
               <p className="whitespace-pre-wrap leading-8">{s.body}</p><p className="text-[11px] opacity-60">{partner?.display_name} · {new Date(s.reveal_at).toLocaleString('ar-EG')}</p></article>
           ) : <button key={s.id} onClick={() => open(s)} className="glass w-full p-6 text-center"><Mail className="w-10 h-10 mx-auto mb-2 text-pink-300" strokeWidth={1.5} aria-hidden /><span className="text-sm">رسالة جديدة من {partner?.display_name} — افتحها</span></button>)}</section>
       <form onSubmit={send} className="glass p-4 space-y-3"><h2 className="font-bold">اكتب رسالة لـ {partner?.display_name ?? '...'}</h2>
-        <textarea name="body" className="input min-h-28" required maxLength={5000} placeholder="رسالتك..." />
+        <textarea name="body" className="input min-h-28" required maxLength={20000} placeholder="رسالتك..." />
         <label className="text-sm opacity-80 block">صورة (اختياري)<input name="image" type="file" accept="image/jpeg,image/png,image/webp" className="block mt-1" /></label>
         <label className="text-sm opacity-80 block">موعد الظهور (فاضي = فورًا)<input name="when" type="datetime-local" className="input mt-1" /></label>
         <button className="btn w-full" disabled={busy || !partner}>{busy ? '...' : 'إرسال'}</button>{msg && <p role="status" className={`text-sm ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{msg.s}</p>}</form>
