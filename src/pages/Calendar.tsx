@@ -4,6 +4,8 @@ import { useAuth } from '../auth/AuthProvider'
 import { dim, occurs } from '../lib/calendar'
 import { CalendarDays, Repeat, ArrowRight, ArrowLeft, Circle } from 'lucide-react'
 import Love from '../components/Love'
+import DatePicker from '../components/ui/DatePicker'
+import Select from '../components/ui/Select'
 type Ev = { id: string; title: string; description: string; event_date: string; color: string; repeat: 'none' | 'yearly' | 'monthly'; created_by: string }
 const DAYS = ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'], MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
 export default function Calendar() {
@@ -13,6 +15,7 @@ export default function Calendar() {
   useEffect(() => { load() }, [])
   async function add(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); const form = e.currentTarget, f = new FormData(form)
+    if (!f.get('date')) return setMsg('اختار تاريخ المناسبة.')
     const { error } = await supabase.from('calendar_events').insert({ title: String(f.get('title')).trim(), description: String(f.get('description')).trim(), event_date: f.get('date'), color: f.get('color'), repeat: f.get('repeat'), created_by: me!.id })
     if (error) return setMsg('تعذّر الحفظ.'); setMsg(''); form.reset(); load()
   }
@@ -47,8 +50,8 @@ export default function Calendar() {
             {e.created_by === me?.id && <button onClick={() => del(e)} className="text-xs text-rose-300 underline">حذف</button>}</div>)}</section>
       <form onSubmit={add} className="glass p-4 space-y-3"><h2 className="font-bold">+ مناسبة جديدة</h2>
         <input name="title" className="input" placeholder="العنوان" required maxLength={100} /><input name="description" className="input" placeholder="وصف (اختياري)" maxLength={300} />
-        <div className="grid grid-cols-3 gap-3"><input name="date" type="date" className="input col-span-2" required aria-label="التاريخ" /><input name="color" type="color" defaultValue="#f472b6" className="input h-12 p-1" aria-label="اللون" /></div>
-        <select name="repeat" className="input"><option value="none" className="text-black">مرة واحدة</option><option value="yearly" className="text-black">كل سنة</option><option value="monthly" className="text-black">كل شهر</option></select>
+        <div className="grid grid-cols-3 gap-3"><div className="col-span-2"><DatePicker name="date" placeholder="تاريخ المناسبة" required /></div><input name="color" type="color" defaultValue="#f472b6" className="input h-12 p-1" aria-label="اللون" /></div>
+        <Select name="repeat" title="التكرار" options={[{ value: 'none', label: 'مرة واحدة' }, { value: 'yearly', label: 'كل سنة' }, { value: 'monthly', label: 'كل شهر' }]} />
         <button className="btn w-full">حفظ</button>{msg && <p role="alert" className="text-rose-300 text-sm">{msg}</p>}</form>
     </main>)
 }

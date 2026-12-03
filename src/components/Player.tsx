@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { SkipBack, SkipForward, Play, Pause, ListMusic, X, Music } from 'lucide-react'
 export type Song = { id: string; title: string; artist: string; description: string; audio_path: string | null; audio_url: string | null; cover_path: string | null; is_default: boolean }
@@ -8,6 +9,7 @@ export default function Player() {
   const [songs, setSongs] = useState<Song[]>([]), [i, setI] = useState(0), [playing, setPlaying] = useState(false)
   const [t, setT] = useState(0), [dur, setDur] = useState(0), [vol, setVol] = useState(.6), [list, setList] = useState(false), [cover, setCover] = useState<string>(), [err, setErr] = useState('')
   const [on, setOn] = useState(localStorage.getItem('ol_music') !== 'off')
+  const onChat = useLocation().pathname.startsWith('/chat')
   const a = useRef<HTMLAudioElement>(null), loaded = useRef(''), songsRef = useRef<Song[]>([]), idx = useRef(0)
   songsRef.current = songs; idx.current = i
   const reload = () => supabase.from('songs').select('*').order('sort_order').order('created_at').then(({ data }) => {
@@ -39,6 +41,6 @@ export default function Player() {
           <button onClick={() => setList(!list)} aria-label="القائمة"><ListMusic className="w-5 h-5" strokeWidth={1.75} /></button><button onClick={() => toggleOn(false)} aria-label="إخفاء" className="opacity-60"><X className="w-5 h-5" strokeWidth={1.75} /></button></div>
         <div className="flex items-center gap-2 text-[10px] opacity-70"><span>{fmt(t)}</span>
           <input type="range" min="0" max={dur || 0} value={t} onChange={e => { if (a.current) a.current.currentTime = +e.target.value }} className="flex-1" aria-label="التقدم" /><span>{fmt(dur || 0)}</span></div>
-      </div>) : <button onClick={() => toggleOn(true)} className="fixed z-40 glass px-3 py-2 right-3 bottom-[calc(4.2rem+env(safe-area-inset-bottom))] md:bottom-4" aria-label="تفعيل الموسيقى"><Music className="w-5 h-5" strokeWidth={1.75} /></button>)}
+      </div>) : <button onClick={() => toggleOn(true)} className={`fixed z-40 glass px-3 py-2 ${onChat ? 'left-3 top-20 md:top-auto md:left-auto md:right-3' : 'right-3 bottom-[calc(4.2rem+env(safe-area-inset-bottom))]'} md:bottom-4`} aria-label="تفعيل الموسيقى"><Music className="w-5 h-5" strokeWidth={1.75} /></button>)}
   </>)
 }

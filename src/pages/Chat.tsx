@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { Check, CheckCheck, Circle, Mic, Camera, Image as ImageIcon, X, TriangleAlert, Clock, Pause } from 'lucide-react'
 import Love from '../components/Love'
+import VoicePlayer from '../components/ui/VoicePlayer'
 
 type Att = { id: string; message_id: string; path: string; mime: string; duration_ms: number | null }
 type Msg = { id: string; client_id: string; sender_id: string; body: string | null; kind: 'text' | 'image' | 'file' | 'voice'; reply_to: string | null
@@ -10,12 +11,12 @@ type Msg = { id: string; client_id: string; sender_id: string; body: string | nu
 type Pending = { client_id: string; body: string; reply_to: string | null; failed: boolean }
 const SEL = '*, message_attachments(*)'
 
-function Media({ att }: { att: Att }) {
+function Media({ att, mine }: { att: Att; mine?: boolean }) {
   const [url, setUrl] = useState<string>()
   useEffect(() => { supabase.storage.from('chat').createSignedUrl(att.path, 3600).then(({ data }) => setUrl(data?.signedUrl)) }, [att.path])
   if (!url) return <p className="text-xs opacity-60">...</p>
   if (att.mime.startsWith('image/')) return <a href={url} target="_blank" rel="noreferrer"><img src={url} loading="lazy" alt="" className="rounded-xl max-h-64" /></a>
-  if (att.mime.startsWith('audio/')) return <audio controls src={url} className="max-w-full" />
+  if (att.mime.startsWith('audio/')) return <VoicePlayer src={url} seed={att.id} durationMs={att.duration_ms} mine={mine} />
   return <a href={url} download className="underline">تنزيل الملف</a>
 }
 
@@ -141,7 +142,7 @@ export default function Chat() {
               <div className="glass px-3 py-2 space-y-1" style={mine ? { background: 'rgba(244,114,182,.22)' } : undefined}>
                 {orig && <p className="text-xs opacity-70 border-r-2 pr-2 truncate" style={{ borderColor: 'var(--primary)' }}>{orig.deleted_at ? 'رسالة محذوفة' : orig.body ?? (orig.kind === 'voice' ? <><Mic className="inline-block w-3.5 h-3.5 ml-1" aria-hidden />صوتية</> : <><ImageIcon className="inline-block w-3.5 h-3.5 ml-1" aria-hidden />صورة</>)}</p>}
                 {m.deleted_at ? <p className="text-sm opacity-60">تم حذف الرسالة</p> : <>
-                  {m.message_attachments?.map(a => <Media key={a.id} att={a} />)}
+                  {m.message_attachments?.map(a => <Media key={a.id} att={a} mine={mine} />)}
                   {m.body && <p className="whitespace-pre-wrap break-words">{m.body}</p>}</>}
                 <p className="text-[10px] opacity-60 flex gap-2 justify-end">{new Date(m.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}{mine && tick(m)}</p>
               </div>

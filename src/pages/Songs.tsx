@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import type { Song } from '../components/Player'
 import { Music, Play, Star } from 'lucide-react'
+import FilePicker from '../components/ui/FilePicker'
 const EXT: Record<string, string> = { 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'audio/webm': 'webm', 'audio/wav': 'wav' }
 export default function Songs() {
   const { me } = useAuth(), [list, setList] = useState<Song[]>([]), [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [loading, setLoading] = useState(true)
@@ -32,9 +33,9 @@ export default function Songs() {
       {me?.can_manage_songs && <form onSubmit={add} className="glass p-4 space-y-3">
         <input name="title" className="input" placeholder="اسم الأغنية" required maxLength={120} /><input name="artist" className="input" placeholder="الفنان" maxLength={80} />
         <input name="description" className="input" placeholder="وصف (اختياري)" maxLength={200} />
-        <label className="text-sm opacity-80 block">ملف صوتي<input name="audio" type="file" accept="audio/mpeg,audio/mp4,audio/ogg,audio/webm,audio/wav" className="block mt-1" /></label>
+        <FilePicker name="audio" kind="audio" accept="audio/mpeg,audio/mp4,audio/ogg,audio/webm,audio/wav" label="اختار ملف صوتي" />
         <input name="url" dir="ltr" className="input" placeholder="أو رابط صوت https://..." />
-        <label className="text-sm opacity-80 block">غلاف (اختياري)<input name="cover" type="file" accept="image/jpeg,image/png,image/webp" className="block mt-1" /></label>
+        <FilePicker name="cover" accept="image/jpeg,image/png,image/webp" label="غلاف الأغنية (اختياري)" />
         <button className="btn w-full" disabled={busy}>{busy ? '...' : 'إضافة'}</button>{msg && <p role="alert" className="text-rose-300 text-sm">{msg}</p>}</form>}
       {loading ? <p className="text-center opacity-70">...</p> : list.length === 0 ? <p className="glass p-8 text-center opacity-80">مفيش أغاني لسه.</p> :
         list.map(s => <div key={s.id} className="glass p-3 flex items-center gap-3">
