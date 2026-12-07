@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../lib/supabase'
 import Player from './Player'
@@ -26,11 +26,12 @@ function useUnread(uid?: string) {
 const cls = ({ isActive }: { isActive: boolean }) => `relative flex md:flex-row flex-col items-center gap-0.5 md:gap-3 px-2 md:px-3 py-2 rounded-xl text-[11px] md:text-sm ${isActive ? 'bg-white/10 font-bold' : 'opacity-70'}`
 export default function Layout() {
   const { me, signOut } = useAuth()
-  const unread = useUnread(me?.id)
+  const unread = useUnread(me?.id), full = useLocation().pathname.startsWith('/chat')
   useEffect(() => { loadTheme() }, [])
   const link = (i: typeof items[number]) => (
     <NavLink key={i.to} to={i.to} end={i.to === '/'} className={cls}><i.icon className="w-[22px] h-[22px] md:w-5 md:h-5" strokeWidth={1.75} aria-hidden />{i.label}
       {i.to === '/notifications' && unread > 0 && <b className="absolute top-0 right-1 md:static text-[10px] bg-pink-500 rounded-full px-1.5">{unread}</b>}</NavLink>)
+  if (full) return <><Suspense fallback={<p className="p-10 text-center opacity-60">...</p>}><Outlet /></Suspense><Player /></>
   return (
     <div className="md:flex min-h-screen">
       <aside className="hidden md:flex w-60 flex-col glass m-4 p-4 gap-2 sticky top-4 h-[calc(100vh-2rem)]">
