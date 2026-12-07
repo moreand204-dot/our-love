@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { Check, CheckCheck, Circle, Mic, Camera, Image as ImageIcon, X, TriangleAlert, Clock, Pause, Smile, SendHorizontal, Keyboard, ArrowRight } from 'lucide-react'
@@ -27,7 +27,12 @@ function LongText({ text }: { text: string }) {
   return <p className="whitespace-pre-wrap break-words"><Emo>{long && !open ? text.slice(0, COLLAPSE).trimEnd() + '…' : text}</Emo>{long && <button className="block mt-1 text-sm font-bold" style={{ color: 'var(--primary)' }} onClick={() => setOpen(!open)}>{open ? 'عرض أقل' : `قراءة المزيد (${text.length.toLocaleString('ar-EG')} حرف)`}</button>}<span className="inline-block w-[4.8rem]" aria-hidden /></p>
 }
 
-function Media({ att, mine }: { att: Att; mine?: boolean }) {
+function Media(props: { att: Att; mine?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null), [seen, setSeen] = useState(false)
+  useEffect(() => { const el = ref.current; if (!el || seen) return; const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { setSeen(true); io.disconnect() } }, { rootMargin: '700px' }); io.observe(el); return () => io.disconnect() }, [seen])
+  return <div ref={ref}>{seen ? <MediaInner {...props} /> : <div className="w-56 h-36 rounded-xl bg-white/5" />}</div>
+}
+function MediaInner({ att, mine }: { att: Att; mine?: boolean }) {
   const [url, setUrl] = useState<string>()
   useEffect(() => { supabase.storage.from('chat').createSignedUrl(att.path, 3600).then(({ data }) => setUrl(data?.signedUrl)) }, [att.path])
   if (!url) return <p className="text-xs opacity-60">...</p>
@@ -48,6 +53,7 @@ export default function Chat() {
   const [rec, setRec] = useState<'idle' | 'rec' | 'paused'>('idle'), [secs, setSecs] = useState(0)
   const chRef = useRef<ReturnType<typeof supabase.channel> | null>(null)
   const recRef = useRef<MediaRecorder | null>(null), chunks = useRef<Blob[]>([]), recMime = useRef(''), sendOnStop = useRef(true), lastTyping = useRef(0)
+  const [hasMore, setHasMore] = useState(false), [loadingOld, setLoadingOld] = useState(false), scRef = useRef<HTMLDivElement>(null), keepH = useRef<number | null>(null), skipScroll = useRef(false)
   const endRef = useRef<HTMLDivElement>(null), pendRef = useRef(pending), taRef = useRef<HTMLTextAreaElement>(null)
   const [emoji, setEmoji] = useState(false), [menu, setMenu] = useState<string | null>(null), anim = useRef<Set<string>>(new Set()), known = useRef<Set<string>>(new Set()), ready = useRef(false)
   pendRef.current = pending
@@ -59,7 +65,7 @@ export default function Chat() {
   }), [])
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('messages').select(SEL).order('created_at', { ascending: false }).limit(60)
-    if (error) setErr('تعذّر تحميل الرسائل.'); else setMsgs(((data as Msg[]) ?? []).reverse())
+    if (error) setErr('تعذّر تحميل الرسائل.'); else { setMsgs(((data as Msg[]) ?? []).reverse()); setHasMore((data?.length ?? 0) >= 60) }
     setTimeout(() => { ready.current = true }, 800)
   }, [])
 
@@ -87,7 +93,19 @@ export default function Chat() {
     }
     mark(); document.addEventListener('visibilitychange', mark); return () => document.removeEventListener('visibilitychange', mark)
   }, [msgs, me])
-  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end', behavior: ready.current ? 'smooth' : 'auto' }) }, [msgs.length, pending.length, typing])
+  async function loadOlder(size = 400) {
+    if (loadingOld || !hasMore || !msgs.length) return
+    setLoadingOld(true)
+    const { data, error } = await supabase.from('messages').select(SEL).lt('created_at', msgs[0].created_at).order('created_at', { ascending: false }).limit(size)
+    if (error) { setErr('تعذّر تحميل الرسائل الأقدم.'); setHasMore(false); setLoadingOld(false); return }
+    const older = ((data as Msg[]) ?? []).reverse(); older.forEach(m => known.current.add(m.id))
+    keepH.current = scRef.current?.scrollHeight ?? null; skipScroll.current = true
+    startTransition(() => { setMsgs(l => { const ids = new Set(l.map(x => x.id)); return [...older.filter(x => !ids.has(x.id)), ...l] }) })
+    setHasMore((data?.length ?? 0) >= size); setLoadingOld(false)
+  }
+  useEffect(() => { if (!hasMore || loadingOld || !msgs.length) return; const t = setTimeout(() => loadOlder(400), 350); return () => clearTimeout(t) }, [hasMore, loadingOld, msgs.length])
+  useLayoutEffect(() => { const sc = scRef.current; if (sc && keepH.current !== null) { sc.scrollTop += sc.scrollHeight - keepH.current; keepH.current = null } }, [msgs])
+  useEffect(() => { if (skipScroll.current) { skipScroll.current = false; return } endRef.current?.scrollIntoView({ block: 'end', behavior: ready.current ? 'smooth' : 'auto' }) }, [msgs.length, pending.length, typing])
   useLayoutEffect(() => { const t = taRef.current; if (!t) return; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, innerHeight * 0.4) + 'px' }, [text, rec])
   function addEmoji(e: string) { const t = taRef.current, a = t?.selectionStart ?? text.length, b = t?.selectionEnd ?? text.length, v = text.slice(0, a) + e + text.slice(b); typed(v); requestAnimationFrame(() => { t?.focus(); t?.setSelectionRange(a + e.length, a + e.length) }) }
 
@@ -159,7 +177,7 @@ export default function Chat() {
           const newDay = !prev || new Date(prev.created_at).toDateString() !== new Date(m.created_at).toDateString(), tail = newDay || prev.sender_id !== m.sender_id
           if (!known.current.has(m.id)) { known.current.add(m.id); if (ready.current) anim.current.add(m.id) }
           return (
-            <div key={m.id} className="flex flex-col">
+            <div key={m.id} className="flex flex-col cv">
               {newDay && <span className="wa-day">{dayLabel(m.created_at)}</span>}
               <div className={`wa-row ${mine ? 'mine self-start' : 'theirs self-end'} max-w-[86%] ${tail ? 'mt-2' : 'mt-0.5'} ${anim.current.has(m.id) ? 'wa-in' : ''}`}>
                 <div dir={dirOf(m.body ?? '')} className={big ? 'wa-emoji' : `wa-bubble ${mine ? 'mine' : 'theirs'} ${tail ? 'tail' : ''}`} onClick={e => { e.stopPropagation(); setMenu(menu === m.id ? null : m.id) }}>
@@ -191,7 +209,8 @@ export default function Chat() {
         <Avatar path={partner?.avatar_path} name={partner?.display_name ?? '؟'} size={42} />
         <div className="min-w-0 flex-1"><p className="font-bold leading-tight truncate">{partner?.display_name ?? 'الشات'}</p><p className={`text-xs ${online || typing ? '' : 'text-amber-300'} opacity-80`}>{status}</p></div>
       </header>
-      <div className="flex-1 overflow-y-auto px-3 py-2 flex flex-col" onClick={() => { setMenu(null); setEmoji(false) }}>
+      <div ref={scRef} className="flex-1 overflow-y-auto px-3 py-2 flex flex-col" onClick={() => { setMenu(null); setEmoji(false) }}>
+        {msgs.length > 0 && <span className="wa-day">{hasMore ? 'جاري تحميل المحادثة كلها...' : 'بداية المحادثة'}</span>}
         {listNodes}
         <div ref={endRef} />
       </div>
