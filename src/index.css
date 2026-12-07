@@ -89,3 +89,5 @@ a.glass:active{transform:scale(.98)}
 
 .emo-img{width:1.22em;height:1.22em;vertical-align:-.26em;display:inline-block;object-fit:contain;-webkit-user-drag:none;user-select:none}
 .wa-big .emo-img{vertical-align:middle;margin:0 .02em}
+
+.cv{content-visibility:auto;contain-intrinsic-size:auto 72px}
