@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import Love from '../components/Love'
+import Emo from '../components/Emo'
 import { fmtDate } from '../components/ui/DatePicker'
 import { Star, Circle, CheckCircle2, Trash2 } from 'lucide-react'
 type Dream = { id: string; title: string; note: string; done_on: string | null; created_by: string; created_at: string }
@@ -22,7 +23,7 @@ export default function Dreams() {
   const done = list.filter(d => d.done_on), todo = list.filter(d => !d.done_on), pct = list.length ? Math.round(done.length / list.length * 100) : 0
   const row = (d: Dream) => <div key={d.id} className="glass p-3 flex items-start gap-3">
     <button onClick={() => toggle(d)} aria-label={d.done_on ? 'إلغاء التحقق' : 'تم تحقيقه'} className="pt-0.5">{d.done_on ? <CheckCircle2 className="w-6 h-6 text-emerald-300" /> : <Circle className="w-6 h-6 opacity-60" />}</button>
-    <div className="flex-1 min-w-0"><p className={`font-bold ${d.done_on ? 'line-through opacity-60' : ''}`}>{d.title}</p>{d.note && <p className="text-xs opacity-70">{d.note}</p>}
+    <div className="flex-1 min-w-0"><p className={`font-bold ${d.done_on ? 'line-through opacity-60' : ''}`}><Emo>{d.title}</Emo></p>{d.note && <p className="text-xs opacity-70"><Emo>{d.note}</Emo></p>}
       <p className="text-[11px] opacity-50 mt-0.5">{who(d.created_by)}{d.done_on && ` · اتحقق ${fmtDate(d.done_on)}`}</p></div>
     {d.created_by === me?.id && <button onClick={() => del(d)} aria-label="حذف" className="opacity-60 p-1"><Trash2 className="w-4 h-4" /></button>}</div>
   return (

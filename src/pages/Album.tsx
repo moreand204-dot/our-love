@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 're
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import Love from '../components/Love'
+import Emo from '../components/Emo'
 import FilePicker from '../components/ui/FilePicker'
 import DatePicker, { fmtDate } from '../components/ui/DatePicker'
 import Select from '../components/ui/Select'
@@ -99,7 +100,7 @@ export default function AlbumPage() {
           {editing ? <form onSubmit={saveEdit} className="space-y-2"><input name="title" defaultValue={cur.title} className="input" placeholder="عنوان" maxLength={80} /><textarea name="description" defaultValue={cur.description} className="input min-h-20" placeholder="وصف" maxLength={20000} />
             <DatePicker name="taken_on" defaultValue={cur.taken_on} placeholder="تاريخ الذكرى" />
             <div className="flex gap-2"><button className="btn flex-1 flex items-center justify-center gap-1"><Check className="w-4 h-4" />حفظ</button><button type="button" onClick={() => setEditing(false)} className="glass px-4">إلغاء</button></div></form> : <>
-            {cur.title && <h2 className="font-bold">{cur.title}</h2>}{cur.description && <p className="text-sm opacity-80">{cur.description}</p>}
+            {cur.title && <h2 className="font-bold"><Emo>{cur.title}</Emo></h2>}{cur.description && <p className="text-sm opacity-80 whitespace-pre-wrap"><Emo>{cur.description}</Emo></p>}
             <p className="text-xs opacity-60">{who(cur.uploader_id)}{cur.taken_on && ` · ${fmtDate(cur.taken_on)}`}</p>
             {cur.uploader_id === me?.id && <div className="flex gap-4 text-sm pt-1"><button onClick={() => setEditing(true)} className="flex items-center gap-1 opacity-80"><Pencil className="w-4 h-4" aria-hidden />تعديل</button><button onClick={() => del(cur)} className="flex items-center gap-1 text-rose-300"><Trash2 className="w-4 h-4" aria-hidden />حذف</button></div>}</>}
         </div>

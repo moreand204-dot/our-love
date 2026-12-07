@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { Mail, Check } from 'lucide-react'
 import Love from '../components/Love'
+import Emo from '../components/Emo'
 type S = { id: string; sender_id: string; recipient_id: string; body: string; image_path: string | null; reveal_at: string; opened_at: string | null; created_at: string }
 export default function Surprises() {
   const { me, partner } = useAuth(), [list, setList] = useState<S[]>([]), [urls, setUrls] = useState<Record<string, string>>({}), [fresh, setFresh] = useState<string | null>(null)
@@ -35,7 +36,7 @@ export default function Surprises() {
           received.map(s => (s.opened_at || fresh === s.id) ? (
             <article key={s.id} className="glass p-5 space-y-2" style={fresh === s.id ? { animation: 'pop .6s ease' } : undefined}>
               {s.image_path && urls[s.image_path] && <img src={urls[s.image_path]} alt="" loading="lazy" className="rounded-xl w-full max-h-72 object-cover" />}
-              <p className="whitespace-pre-wrap leading-8">{s.body}</p><p className="text-[11px] opacity-60">{partner?.display_name} · {new Date(s.reveal_at).toLocaleString('ar-EG')}</p></article>
+              <p className="whitespace-pre-wrap leading-8"><Emo>{s.body}</Emo></p><p className="text-[11px] opacity-60">{partner?.display_name} · {new Date(s.reveal_at).toLocaleString('ar-EG')}</p></article>
           ) : <button key={s.id} onClick={() => open(s)} className="glass w-full p-6 text-center"><Mail className="w-10 h-10 mx-auto mb-2 text-pink-300" strokeWidth={1.5} aria-hidden /><span className="text-sm">رسالة جديدة من {partner?.display_name} — افتحها</span></button>)}</section>
       <form onSubmit={send} className="glass p-4 space-y-3"><h2 className="font-bold">اكتب رسالة لـ {partner?.display_name ?? '...'}</h2>
         <textarea name="body" className="input min-h-28" required maxLength={20000} placeholder="رسالتك..." />

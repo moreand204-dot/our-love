@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { Music, Palette, Route, Download } from 'lucide-react'
 import DatePicker from '../components/ui/DatePicker'
+import { EmoSwitch } from '../components/Emo'
 import FilePicker from '../components/ui/FilePicker'
 export default function Settings() {
   const { me, partner, refresh } = useAuth(), [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null)
@@ -37,6 +38,7 @@ export default function Settings() {
     <main className="max-w-2xl mx-auto p-5 pb-28 space-y-5">
       <h1 className="text-xl font-bold">الإعدادات</h1>
       <div className="flex gap-3"><Link to="/songs" className="glass flex-1 p-4 text-center flex items-center justify-center gap-2"><Music className="w-5 h-5" strokeWidth={1.75} aria-hidden />الأغاني</Link><Link to="/theme" className="glass flex-1 p-4 text-center flex items-center justify-center gap-2"><Palette className="w-5 h-5" strokeWidth={1.75} aria-hidden />التصميم</Link><Link to="/journey" className="glass flex-1 p-4 text-center flex items-center justify-center gap-2"><Route className="w-5 h-5" strokeWidth={1.75} aria-hidden />رحلتنا</Link></div>
+      <EmoSwitch />
       {inst && <button onClick={() => inst.prompt()} className="glass w-full p-4 flex items-center justify-center gap-2"><Download className="w-5 h-5" aria-hidden />ثبّت الموقع كتطبيق على موبايلك</button>}
       {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{msg.t}</p>}
       <form onSubmit={saveProfile} className="glass p-5 space-y-3"><h2 className="font-bold">ملفي</h2>

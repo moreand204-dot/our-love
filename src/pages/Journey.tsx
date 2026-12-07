@@ -6,6 +6,7 @@ import DatePicker, { fmtDate } from '../components/ui/DatePicker'
 import Select from '../components/ui/Select'
 import FilePicker from '../components/ui/FilePicker'
 import Love from '../components/Love'
+import Emo from '../components/Emo'
 import { Sparkles, Heart, Plane, Gift, HeartHandshake, PartyPopper, Flag, Image as ImageIcon, Trophy, Route, Plus, ArrowDownUp, Star, CalendarDays } from 'lucide-react'
 type Kind = 'first' | 'moment' | 'trip' | 'gift' | 'promise' | 'celebration'
 type Ms = { id: string; title: string; description: string; happened_on: string; kind: Kind; photo_path: string | null; created_by: string }
@@ -80,8 +81,8 @@ export default function Journey() {
               <span className="tl-dot text-white" aria-hidden>{icon(it.kind)}</span>
               <div className={`glass p-4 space-y-2 ${it.kind === 'auto' || it.kind === 'start' ? 'text-center' : ''}`} style={it.kind === 'auto' || it.kind === 'start' ? { background: 'rgba(167,139,250,.14)' } : undefined}>
                 <p className="text-[11px] opacity-60">{fmtDate(it.date)}</p>
-                <h2 className="font-bold">{it.title}</h2>
-                {it.desc && <p className="text-sm opacity-85 whitespace-pre-wrap">{it.desc}</p>}
+                <h2 className="font-bold"><Emo>{it.title}</Emo></h2>
+                {it.desc && <p className="text-sm opacity-85 whitespace-pre-wrap"><Emo>{it.desc}</Emo></p>}
                 {it.photos && it.photos.length > 0 && <div className={`grid gap-1.5 ${it.photos.length > 1 ? 'grid-cols-3' : ''}`}>{it.photos.slice(0, 6).map(p => urls[p] ? <img key={p} src={urls[p]} loading="lazy" alt="" className={`w-full rounded-xl object-cover ${it.photos!.length > 1 ? 'aspect-square' : 'max-h-72'}`} /> : <div key={p} className="aspect-square rounded-xl bg-white/5" />)}</div>}
                 {it.ms && <p className="text-[11px] opacity-50 flex justify-between"><span>{who(it.ms.created_by)}</span>{it.ms.created_by === me?.id && <button onClick={() => del(it.ms!)} className="text-rose-300 underline">حذف</button>}</p>}
               </div>

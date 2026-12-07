@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
-import { Check, CheckCheck, Circle, Mic, Camera, Image as ImageIcon, X, TriangleAlert, Clock, Pause, Smile, SendHorizontal, Keyboard } from 'lucide-react'
+import { Check, CheckCheck, Circle, Mic, Camera, Image as ImageIcon, X, TriangleAlert, Clock, Pause, Smile, SendHorizontal, Keyboard, ArrowRight } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import EmojiPicker from '../components/EmojiPicker'
+import Emo from '../components/Emo'
 import Love from '../components/Love'
 import VoicePlayer from '../components/ui/VoicePlayer'
 
@@ -14,9 +16,15 @@ type Pending = { client_id: string; body: string; reply_to: string | null; faile
 const SEL = '*, message_attachments(*)'
 const MAX = 20000, COLLAPSE = 900
 const dayLabel = (iso: string) => { const d = new Date(iso), t = new Date(), y = new Date(); y.setDate(t.getDate() - 1); const same = (a: Date, b: Date) => a.toDateString() === b.toDateString(); return same(d, t) ? 'النهارده' : same(d, y) ? 'امبارح' : d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }) }
+const SEG: { segment: (s: string) => Iterable<{ segment: string }> } | null = typeof Intl !== 'undefined' && (Intl as unknown as { Segmenter?: new (l?: string, o?: object) => { segment: (s: string) => Iterable<{ segment: string }> } }).Segmenter ? new (Intl as unknown as { Segmenter: new (l?: string, o?: object) => { segment: (s: string) => Iterable<{ segment: string }> } }).Segmenter(undefined, { granularity: 'grapheme' }) : null
+const EMO = /^[\p{Extended_Pictographic}\p{Emoji_Component}\u200d\ufe0f\s]+$/u
+/** عدد الإيموجي لو الرسالة إيموجي فقط (1 إلى 3)، وإلا 0 — زي واتساب بتتكبّر بدون فقاعة */
+function emojiOnly(t: string): number { const s = t.trim(); if (!s || s.length > 40 || !EMO.test(s) || !/\p{Extended_Pictographic}/u.test(s)) return 0; const n = SEG ? [...SEG.segment(s)].filter(x => x.segment.trim()).length : [...s].length; return n <= 3 ? n : 0 }
+const dirOf = (t: string): 'rtl' | 'ltr' => { const m = t.match(/[A-Za-z\u0590-\u08FF]/); return m && /[A-Za-z]/.test(m[0]) ? 'ltr' : 'rtl' }
+const EMO_SIZE = ['', '3.8rem', '3rem', '2.4rem']
 function LongText({ text }: { text: string }) {
   const [open, setOpen] = useState(false), long = text.length > COLLAPSE
-  return <p dir="auto" className="whitespace-pre-wrap break-words">{long && !open ? text.slice(0, COLLAPSE).trimEnd() + '…' : text}{long && <button className="block mt-1 text-sm font-bold" style={{ color: 'var(--primary)' }} onClick={() => setOpen(!open)}>{open ? 'عرض أقل' : `قراءة المزيد (${text.length.toLocaleString('ar-EG')} حرف)`}</button>}<span className="inline-block w-[4.8rem]" aria-hidden /></p>
+  return <p className="whitespace-pre-wrap break-words"><Emo>{long && !open ? text.slice(0, COLLAPSE).trimEnd() + '…' : text}</Emo>{long && <button className="block mt-1 text-sm font-bold" style={{ color: 'var(--primary)' }} onClick={() => setOpen(!open)}>{open ? 'عرض أقل' : `قراءة المزيد (${text.length.toLocaleString('ar-EG')} حرف)`}</button>}<span className="inline-block w-[4.8rem]" aria-hidden /></p>
 }
 
 function Media({ att, mine }: { att: Att; mine?: boolean }) {
@@ -29,6 +37,8 @@ function Media({ att, mine }: { att: Att; mine?: boolean }) {
 }
 
 export default function Chat() {
+  const nav = useNavigate(), loc = useLocation()
+  const goBack = () => { if (loc.key !== 'default') nav(-1); else nav('/', { replace: true }) }
   const { me, partner } = useAuth()
   const pKey = `ol_pending_${me!.id}`
   const [msgs, setMsgs] = useState<Msg[]>([])
@@ -145,19 +155,19 @@ export default function Chat() {
   const listNodes = useMemo(() => (<>
         {msgs.length === 0 && pending.length === 0 && <p className="m-auto opacity-70 text-sm">ابدأ أول رسالة <Love /></p>}
         {msgs.map((m, i) => {
-          const mine = m.sender_id === me!.id, orig = m.reply_to ? msgs.find(x => x.id === m.reply_to) : null, prev = msgs[i - 1]
+          const mine = m.sender_id === me!.id, big = !m.deleted_at && !m.message_attachments?.length && m.body ? emojiOnly(m.body) : 0, orig = m.reply_to ? msgs.find(x => x.id === m.reply_to) : null, prev = msgs[i - 1]
           const newDay = !prev || new Date(prev.created_at).toDateString() !== new Date(m.created_at).toDateString(), tail = newDay || prev.sender_id !== m.sender_id
           if (!known.current.has(m.id)) { known.current.add(m.id); if (ready.current) anim.current.add(m.id) }
           return (
             <div key={m.id} className="flex flex-col">
               {newDay && <span className="wa-day">{dayLabel(m.created_at)}</span>}
               <div className={`wa-row ${mine ? 'mine self-start' : 'theirs self-end'} max-w-[86%] ${tail ? 'mt-2' : 'mt-0.5'} ${anim.current.has(m.id) ? 'wa-in' : ''}`}>
-                <div className={`wa-bubble ${mine ? 'mine' : 'theirs'} ${tail ? 'tail' : ''}`} onClick={e => { e.stopPropagation(); setMenu(menu === m.id ? null : m.id) }}>
-                  {orig && <p className="text-xs opacity-75 border-r-2 pr-2 mb-1 truncate rounded-sm bg-black/15 py-1" style={{ borderColor: 'var(--primary)' }}>{orig.deleted_at ? 'رسالة محذوفة' : orig.body ?? (orig.kind === 'voice' ? 'رسالة صوتية' : 'صورة')}</p>}
+                <div dir={dirOf(m.body ?? '')} className={big ? 'wa-emoji' : `wa-bubble ${mine ? 'mine' : 'theirs'} ${tail ? 'tail' : ''}`} onClick={e => { e.stopPropagation(); setMenu(menu === m.id ? null : m.id) }}>
+                  {orig && <p className="text-xs opacity-75 border-r-2 pr-2 mb-1 truncate rounded-sm bg-black/15 py-1" style={{ borderColor: 'var(--primary)' }}>{orig.deleted_at ? 'رسالة محذوفة' : orig.body ? <Emo>{orig.body}</Emo> : (orig.kind === 'voice' ? 'رسالة صوتية' : 'صورة')}</p>}
                   {m.deleted_at ? <p className="text-sm opacity-60 italic">تم حذف الرسالة</p> : <>
                     {m.message_attachments?.map(a => <Media key={a.id} att={a} mine={mine} />)}
-                    {m.body && <LongText text={m.body} />}</>}
-                  <span className={m.body && !m.deleted_at ? 'wa-meta' : 'flex justify-end items-center gap-1 text-[10.5px] opacity-70'}>{new Date(m.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}{mine && !m.deleted_at && tick(m)}</span>
+                    {m.body && (big ? <p className="wa-big leading-tight" style={{ fontSize: EMO_SIZE[big] }}><Emo>{m.body.trim()}</Emo></p> : <LongText text={m.body} />)}</>}
+                  <span className={big ? 'wa-pill' : m.body && !m.deleted_at ? 'wa-meta' : 'flex justify-end items-center gap-1 text-[10.5px] opacity-70'}>{new Date(m.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}{mine && !m.deleted_at && tick(m)}</span>
                 </div>
                 {menu === m.id && !m.deleted_at && <div className="flex gap-4 text-xs px-2 mt-1 wa-in" onClick={e => e.stopPropagation()}>
                   <button onClick={() => { setReply(m); setMenu(null); taRef.current?.focus() }}>رد</button>
@@ -168,15 +178,16 @@ export default function Chat() {
         })}
         {pending.map(p => (
           <div key={p.client_id} className="wa-row mine self-start max-w-[86%] mt-0.5 wa-in">
-            <div className="wa-bubble mine opacity-80"><LongText text={p.body} />
-              <span className="wa-meta">{p.failed ? <button className="text-rose-300 flex items-center gap-1" onClick={() => { setPending(l => l.map(x => x.client_id === p.client_id ? { ...x, failed: false } : x)); push(p) }}><TriangleAlert className="w-3.5 h-3.5" aria-hidden />أعد المحاولة</button> : <Clock className="w-3.5 h-3.5" aria-label="جاري الإرسال" />}</span></div>
+            <div dir={dirOf(p.body)} className={emojiOnly(p.body) ? 'wa-emoji opacity-80' : 'wa-bubble mine opacity-80'}>{emojiOnly(p.body) ? <p className="wa-big leading-tight" style={{ fontSize: EMO_SIZE[emojiOnly(p.body)] }}><Emo>{p.body.trim()}</Emo></p> : <LongText text={p.body} />}
+              <span className={emojiOnly(p.body) ? 'wa-pill' : 'wa-meta'}>{p.failed ? <button className="text-rose-300 flex items-center gap-1" onClick={() => { setPending(l => l.map(x => x.client_id === p.client_id ? { ...x, failed: false } : x)); push(p) }}><TriangleAlert className="w-3.5 h-3.5" aria-hidden />أعد المحاولة</button> : <Clock className="w-3.5 h-3.5" aria-label="جاري الإرسال" />}</span></div>
           </div>))}
         {typing && <div className="wa-row theirs self-end mt-2 wa-in"><div className="wa-bubble theirs tail px-3 py-2.5 wa-dots" aria-label="بيكتب"><span /><span /><span /></div></div>}
   </>), [msgs, pending, typing, menu, me?.id])
 
   return (
-    <div className="wa-chat flex flex-col h-[calc(100dvh-5.6rem-env(safe-area-inset-bottom))] md:h-screen max-w-2xl mx-auto">
+    <div className="wa-chat flex flex-col h-[100dvh] max-w-2xl mx-auto" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <header className="glass glass-blur rounded-t-none p-2.5 flex items-center gap-3">
+        <button type="button" onClick={goBack} aria-label="رجوع" className="p-2 -mr-1 rounded-full active:bg-white/10"><ArrowRight className="w-6 h-6" strokeWidth={2} /></button>
         <Avatar path={partner?.avatar_path} name={partner?.display_name ?? '؟'} size={42} />
         <div className="min-w-0 flex-1"><p className="font-bold leading-tight truncate">{partner?.display_name ?? 'الشات'}</p><p className={`text-xs ${online || typing ? '' : 'text-amber-300'} opacity-80`}>{status}</p></div>
       </header>
