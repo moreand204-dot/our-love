@@ -26,3 +26,17 @@ export function nextAnniversary(start: string, now = new Date()): { date: string
   }
   return null
 }
+
+export type Elapsed = { years: number; months: number; days: number; hours: number; minutes: number; seconds: number }
+/** الوقت اللي عدّى من تاريخ البداية بالسنين والشهور والأيام والساعات والدقايق والثواني */
+export function elapsed(start: string, now = new Date()): Elapsed {
+  const [y, m0, d0] = start.split('-').map(Number), a = new Date(y, m0 - 1, d0)
+  let m = (now.getFullYear() - a.getFullYear()) * 12 + now.getMonth() - a.getMonth()
+  if (new Date(a.getFullYear(), a.getMonth() + m, a.getDate()) > now) m--
+  m = Math.max(0, m)
+  let ms = Math.max(0, +now - +new Date(a.getFullYear(), a.getMonth() + m, a.getDate()))
+  const days = Math.floor(ms / 864e5); ms -= days * 864e5
+  const hours = Math.floor(ms / 36e5); ms -= hours * 36e5
+  const minutes = Math.floor(ms / 6e4); ms -= minutes * 6e4
+  return { years: Math.floor(m / 12), months: m % 12, days, hours, minutes, seconds: Math.floor(ms / 1000) }
+}
