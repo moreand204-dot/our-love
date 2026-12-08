@@ -7,6 +7,7 @@ import { since, nextAnniversary } from '../lib/journey'
 import { Mail, CalendarDays, Music, Image as ImageIcon, Route, CalendarHeart, Star, Heart, Cake, History, type LucideIcon } from 'lucide-react'
 import Love from '../components/Love'
 import Avatar from '../components/Avatar'
+import LoveCounter from '../components/LoveCounter'
 type Settings = { started_on: string|null; home_quote: string; little_world_text: string }
 type Ev = { id: string; title: string; event_date: string; repeat: 'none'|'yearly'|'monthly'; color: string }
 type Photo = { id: string; path: string; title: string }
@@ -50,8 +51,7 @@ export default function Home() {
       </section>
       <section className="glass p-6 text-center">
         <h3 className="text-sm opacity-70 mb-2">مدة حكايتنا</h3>
-        {c ? <><p className="text-4xl font-bold">{c.totalDays.toLocaleString('ar-EG')} <span className="text-lg font-normal opacity-80">يوم</span></p>
-              <p className="text-sm opacity-70 mt-1">{c.years} سنة · {c.months} شهر · {c.days} يوم</p></>
+        {c && s?.started_on ? <><LoveCounter start={s.started_on} /><p className="text-sm opacity-70 mt-3">{c.totalDays.toLocaleString('ar-EG')} يوم مع بعض</p></>
            : <Link to="/settings" className="btn inline-block text-sm">حدد يوم بداية حكايتنا</Link>}
       </section>
       {ann && <section className="glass p-4 flex items-center gap-3"><Cake className="w-7 h-7 shrink-0" strokeWidth={1.5} aria-hidden /><div className="flex-1"><p className="text-xs opacity-60">الشهرية / السنوية الجاية</p><p className="font-bold">{ann.title}</p></div><span className="text-sm opacity-80">{ann.days === 0 ? 'النهارده!' : `بعد ${ann.days.toLocaleString('ar-EG')} يوم`}</span></section>}
@@ -70,7 +70,7 @@ export default function Home() {
       {memos.length > 0 && <section className="glass p-4 space-y-2"><h3 className="text-sm opacity-70 flex items-center gap-2"><History className="w-4 h-4" aria-hidden />في مثل هذا اليوم</h3>{memos.map((x, i) => <p key={i} className="flex justify-between gap-3"><span className="truncate">{x.title}</span><span className="text-xs opacity-60 shrink-0">{x.year}</span></p>)}</section>}
       {pic && <Link to="/album" className="block glass overflow-hidden"><img src={pic.url} alt={pic.title} className="w-full max-h-72 object-cover" /><p className="text-xs opacity-70 p-3">من ذكرياتنا{pic.title && ` — ${pic.title}`}</p></Link>}
       <section className="grid grid-cols-2 gap-3">
-        {([['/journey', 'رحلتنا', Route], ['/dreams', dreams ? `أحلامنا (${dreams.done.toLocaleString('ar-EG')}/${dreams.total.toLocaleString('ar-EG')})` : 'أحلامنا', Star], ['/surprises', 'رسالة ليك من القلب', Mail], ['/calendar', 'تقويم المناسبات', CalendarDays], ['/songs', 'أغانينا', Music], ['/album', 'صور هتفضل في القلب', ImageIcon]] as [string, string, LucideIcon][]).map(([to, l, Icon]) => <Link key={to} to={to} className="glass p-4 text-center text-sm flex flex-col items-center gap-2"><Icon className="w-6 h-6" strokeWidth={1.75} aria-hidden />{l}</Link>)}
+        {([['/journey', 'رحلتنا', Route], ['/reasons', 'بحبك عشان', Heart], ['/dreams', dreams ? `أحلامنا (${dreams.done.toLocaleString('ar-EG')}/${dreams.total.toLocaleString('ar-EG')})` : 'أحلامنا', Star], ['/surprises', 'رسالة ليك من القلب', Mail], ['/calendar', 'تقويم المناسبات', CalendarDays], ['/songs', 'أغانينا', Music], ['/album', 'صور هتفضل في القلب', ImageIcon]] as [string, string, LucideIcon][]).map(([to, l, Icon]) => <Link key={to} to={to} className="glass p-4 text-center text-sm flex flex-col items-center gap-2"><Icon className="w-6 h-6" strokeWidth={1.75} aria-hidden />{l}</Link>)}
       </section>
     </main>)
 }
