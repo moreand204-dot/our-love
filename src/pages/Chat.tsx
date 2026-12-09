@@ -5,7 +5,7 @@ import { Check, CheckCheck, Circle, Mic, Camera, Image as ImageIcon, X, Triangle
 import { useLocation, useNavigate } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import EmojiPicker from '../components/EmojiPicker'
-import Emo from '../components/Emo'
+import Emo, { AnimEmoji } from '../components/Emo'
 import Love from '../components/Love'
 import VoicePlayer from '../components/ui/VoicePlayer'
 
@@ -21,7 +21,7 @@ const EMO = /^[\p{Extended_Pictographic}\p{Emoji_Component}\u200d\ufe0f\s]+$/u
 /** عدد الإيموجي لو الرسالة إيموجي فقط (1 إلى 3)، وإلا 0 — زي واتساب بتتكبّر بدون فقاعة */
 function emojiOnly(t: string): number { const s = t.trim(); if (!s || s.length > 40 || !EMO.test(s) || !/\p{Extended_Pictographic}/u.test(s)) return 0; const n = SEG ? [...SEG.segment(s)].filter(x => x.segment.trim()).length : [...s].length; return n <= 3 ? n : 0 }
 const dirOf = (t: string): 'rtl' | 'ltr' => { const m = t.match(/[A-Za-z\u0590-\u08FF]/); return m && /[A-Za-z]/.test(m[0]) ? 'ltr' : 'rtl' }
-const EMO_SIZE = ['', '3.8rem', '3rem', '2.4rem']
+const EMO_SIZE = ['', '5.6rem', '4.2rem', '3.2rem']
 function LongText({ text }: { text: string }) {
   const [open, setOpen] = useState(false), long = text.length > COLLAPSE
   return <p className="whitespace-pre-wrap break-words"><Emo>{long && !open ? text.slice(0, COLLAPSE).trimEnd() + '…' : text}</Emo>{long && <button className="block mt-1 text-sm font-bold" style={{ color: 'var(--primary)' }} onClick={() => setOpen(!open)}>{open ? 'عرض أقل' : `قراءة المزيد (${text.length.toLocaleString('ar-EG')} حرف)`}</button>}<span className="inline-block w-[4.8rem]" aria-hidden /></p>
@@ -180,11 +180,11 @@ export default function Chat() {
             <div key={m.id} className="flex flex-col cv">
               {newDay && <span className="wa-day">{dayLabel(m.created_at)}</span>}
               <div className={`wa-row ${mine ? 'mine self-start' : 'theirs self-end'} max-w-[86%] ${tail ? 'mt-2' : 'mt-0.5'} ${anim.current.has(m.id) ? 'wa-in' : ''}`}>
-                <div dir={dirOf(m.body ?? '')} className={big ? 'wa-emoji' : `wa-bubble ${mine ? 'mine' : 'theirs'} ${tail ? 'tail' : ''}`} onClick={e => { e.stopPropagation(); setMenu(menu === m.id ? null : m.id) }}>
+                <div dir={dirOf(m.body ?? '')} className={big ? 'wa-emoji' : `wa-bubble ${mine ? 'mine' : 'theirs'} ${tail ? 'tail' : ''}`} onClick={e => { e.stopPropagation(); if (big) { e.currentTarget.querySelector('.anim-root')?.dispatchEvent(new CustomEvent('emo-replay')); e.currentTarget.querySelector('.wa-big')?.animate([{ transform: 'scale(1) rotate(0)' }, { transform: 'scale(1.28) rotate(-9deg)', offset: .3 }, { transform: 'scale(.92) rotate(7deg)', offset: .6 }, { transform: 'scale(1.08) rotate(-3deg)', offset: .8 }, { transform: 'scale(1) rotate(0)' }], { duration: 600, easing: 'cubic-bezier(.3,1.4,.5,1)' }) } setMenu(menu === m.id ? null : m.id) }}>
                   {orig && <p className="text-xs opacity-75 border-r-2 pr-2 mb-1 truncate rounded-sm bg-black/15 py-1" style={{ borderColor: 'var(--primary)' }}>{orig.deleted_at ? 'رسالة محذوفة' : orig.body ? <Emo>{orig.body}</Emo> : (orig.kind === 'voice' ? 'رسالة صوتية' : 'صورة')}</p>}
                   {m.deleted_at ? <p className="text-sm opacity-60 italic">تم حذف الرسالة</p> : <>
                     {m.message_attachments?.map(a => <Media key={a.id} att={a} mine={mine} />)}
-                    {m.body && (big ? <p className="wa-big leading-tight" style={{ fontSize: EMO_SIZE[big] }}><Emo>{m.body.trim()}</Emo></p> : <LongText text={m.body} />)}</>}
+                    {m.body && (big ? <p className="wa-big leading-tight" style={{ fontSize: EMO_SIZE[big] }}><AnimEmoji>{m.body.trim()}</AnimEmoji></p> : <LongText text={m.body} />)}</>}
                   <span className={big ? 'wa-pill' : m.body && !m.deleted_at ? 'wa-meta' : 'flex justify-end items-center gap-1 text-[10.5px] opacity-70'}>{new Date(m.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}{mine && !m.deleted_at && tick(m)}</span>
                 </div>
                 {menu === m.id && !m.deleted_at && <div className="flex gap-4 text-xs px-2 mt-1 wa-in" onClick={e => e.stopPropagation()}>
@@ -196,7 +196,7 @@ export default function Chat() {
         })}
         {pending.map(p => (
           <div key={p.client_id} className="wa-row mine self-start max-w-[86%] mt-0.5 wa-in">
-            <div dir={dirOf(p.body)} className={emojiOnly(p.body) ? 'wa-emoji opacity-80' : 'wa-bubble mine opacity-80'}>{emojiOnly(p.body) ? <p className="wa-big leading-tight" style={{ fontSize: EMO_SIZE[emojiOnly(p.body)] }}><Emo>{p.body.trim()}</Emo></p> : <LongText text={p.body} />}
+            <div dir={dirOf(p.body)} className={emojiOnly(p.body) ? 'wa-emoji opacity-80' : 'wa-bubble mine opacity-80'}>{emojiOnly(p.body) ? <p className="wa-big leading-tight" style={{ fontSize: EMO_SIZE[emojiOnly(p.body)] }}><AnimEmoji>{p.body.trim()}</AnimEmoji></p> : <LongText text={p.body} />}
               <span className={emojiOnly(p.body) ? 'wa-pill' : 'wa-meta'}>{p.failed ? <button className="text-rose-300 flex items-center gap-1" onClick={() => { setPending(l => l.map(x => x.client_id === p.client_id ? { ...x, failed: false } : x)); push(p) }}><TriangleAlert className="w-3.5 h-3.5" aria-hidden />أعد المحاولة</button> : <Clock className="w-3.5 h-3.5" aria-label="جاري الإرسال" />}</span></div>
           </div>))}
         {typing && <div className="wa-row theirs self-end mt-2 wa-in"><div className="wa-bubble theirs tail px-3 py-2.5 wa-dots" aria-label="بيكتب"><span /><span /><span /></div></div>}
