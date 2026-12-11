@@ -7,9 +7,10 @@ import Avatar from '../components/Avatar'
 import EmojiPicker from '../components/EmojiPicker'
 import Emo from '../components/Emo'
 import BigEmoji from '../components/BigEmoji'
-import { hasTgs, loadManifest, useTgsReady } from '../lib/tgsEmoji'
+import { loadLottie, loadManifest, loadTgsJson, useTgsReady } from '../lib/tgsEmoji'
 import Love from '../components/Love'
 import VoicePlayer from '../components/ui/VoicePlayer'
+import { askConfirm } from '../components/ui/Confirm'
 
 type Att = { id: string; message_id: string; path: string; mime: string; duration_ms: number | null }
 type Msg = { id: string; client_id: string; sender_id: string; body: string | null; kind: 'text' | 'image' | 'file' | 'voice'; reply_to: string | null
@@ -21,7 +22,7 @@ const dayLabel = (iso: string) => { const d = new Date(iso), t = new Date(), y =
 const SEG: { segment: (s: string) => Iterable<{ segment: string }> } | null = typeof Intl !== 'undefined' && (Intl as unknown as { Segmenter?: new (l?: string, o?: object) => { segment: (s: string) => Iterable<{ segment: string }> } }).Segmenter ? new (Intl as unknown as { Segmenter: new (l?: string, o?: object) => { segment: (s: string) => Iterable<{ segment: string }> } }).Segmenter(undefined, { granularity: 'grapheme' }) : null
 const EMO = /^[\p{Extended_Pictographic}\p{Emoji_Component}\u200d\ufe0f\s]+$/u
 /** عدد الإيموجي لو الرسالة إيموجي فقط (1 إلى 3)، وإلا 0 — زي واتساب بتتكبّر بدون فقاعة */
-function emojiOnly(t: string): number { const s = t.trim(); if (!s || s.length > 40 || !EMO.test(s) || !/\p{Extended_Pictographic}/u.test(s)) return 0; const n = SEG ? [...SEG.segment(s)].filter(x => x.segment.trim()).length : [...s].length; return n === 1 && hasTgs(s) ? 1 : 0 }
+function emojiOnly(t: string): number { const s = t.trim(); if (!s || s.length > 40 || !EMO.test(s) || !/\p{Extended_Pictographic}/u.test(s)) return 0; const n = SEG ? [...SEG.segment(s)].filter(x => x.segment.trim()).length : [...s].length; return n === 1 ? 1 : 0 }
 const dirOf = (t: string): 'rtl' | 'ltr' => { const m = t.match(/[A-Za-z\u0590-\u08FF]/); return m && /[A-Za-z]/.test(m[0]) ? 'ltr' : 'rtl' }
 const EMO_SIZE = ['', '6rem']
 function LongText({ text }: { text: string }) {
@@ -57,8 +58,9 @@ export default function Chat() {
   const recRef = useRef<MediaRecorder | null>(null), chunks = useRef<Blob[]>([]), recMime = useRef(''), sendOnStop = useRef(true), lastTyping = useRef(0)
   const [hasMore, setHasMore] = useState(false), [loadingOld, setLoadingOld] = useState(false), scRef = useRef<HTMLDivElement>(null), keepH = useRef<number | null>(null), skipScroll = useRef(false)
   const endRef = useRef<HTMLDivElement>(null), pendRef = useRef(pending), taRef = useRef<HTMLTextAreaElement>(null)
-  const tgsReady = useTgsReady()
-  useEffect(() => { loadManifest() }, [])
+  const tgsReady = useTgsReady(), ovRef = useRef<HTMLDivElement>(null), taWrap = useRef<HTMLDivElement>(null)
+  useEffect(() => { loadManifest(); loadLottie().catch(() => {}) }, [])
+  useEffect(() => { if (!tgsReady) return; msgs.slice(-40).forEach(m => { if (m.body && !m.deleted_at && emojiOnly(m.body)) loadTgsJson(m.body.trim()).catch(() => {}) }) }, [tgsReady, msgs.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const [emoji, setEmoji] = useState(false), [menu, setMenu] = useState<string | null>(null), anim = useRef<Set<string>>(new Set()), known = useRef<Set<string>>(new Set()), ready = useRef(false)
   pendRef.current = pending
 
@@ -110,6 +112,7 @@ export default function Chat() {
   useEffect(() => { if (!hasMore || loadingOld || !msgs.length) return; const t = setTimeout(() => loadOlder(400), 350); return () => clearTimeout(t) }, [hasMore, loadingOld, msgs.length])
   useLayoutEffect(() => { const sc = scRef.current; if (sc && keepH.current !== null) { sc.scrollTop += sc.scrollHeight - keepH.current; keepH.current = null } }, [msgs])
   useEffect(() => { if (skipScroll.current) { skipScroll.current = false; return } endRef.current?.scrollIntoView({ block: 'end', behavior: ready.current ? 'smooth' : 'auto' }) }, [msgs.length, pending.length, typing])
+  useLayoutEffect(() => { const t = taRef.current, w = taWrap.current; if (!t || !w || w.dataset.m) return; const cs = getComputedStyle(t), sp = document.createElement('span'); sp.textContent = '😀'; sp.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font-size:${cs.fontSize};font-family:${cs.fontFamily};font-weight:${cs.fontWeight}`; document.body.appendChild(sp); const wd = sp.getBoundingClientRect().width; sp.remove(); if (wd > 4) { w.style.setProperty('--emo-w', wd + 'px'); w.dataset.m = '1' } }, [rec])
   useLayoutEffect(() => { const t = taRef.current; if (!t) return; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, innerHeight * 0.4) + 'px' }, [text, rec])
   function addEmoji(e: string) { const t = taRef.current, a = t?.selectionStart ?? text.length, b = t?.selectionEnd ?? text.length, v = text.slice(0, a) + e + text.slice(b); typed(v); requestAnimationFrame(() => { t?.focus(); t?.setSelectionRange(a + e.length, a + e.length) }) }
 
@@ -168,7 +171,7 @@ export default function Chat() {
   function stopRec(sendIt: boolean) { sendOnStop.current = sendIt; recRef.current?.stop(); setRec('idle') }
   function togglePause() { const r = recRef.current; if (!r) return; if (rec === 'rec') { r.pause(); setRec('paused') } else { r.resume(); setRec('rec') } }
 
-  async function del(m: Msg) { if (confirm('حذف الرسالة للطرفين؟')) await supabase.from('messages').update({ deleted_at: new Date().toISOString() }).eq('id', m.id) }
+  async function del(m: Msg) { if (await askConfirm('حذف الرسالة للطرفين؟')) await supabase.from('messages').update({ deleted_at: new Date().toISOString() }).eq('id', m.id) }
   const tick = (m: Msg) => m.read_at ? <CheckCheck className="w-4 h-4" style={{ color: '#7dd3fc' }} strokeWidth={2} aria-label="تمت القراءة" /> : m.delivered_at ? <CheckCheck className="w-4 h-4" strokeWidth={2} aria-label="تم التسليم" /> : <Check className="w-4 h-4" strokeWidth={2} aria-label="تم الإرسال" />
   const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
   const hasText = !!text.trim()
@@ -225,8 +228,8 @@ export default function Chat() {
         {rec === 'idle' ? <>
           <div className="wa-field">
             <button type="button" className="p-2 opacity-80 self-end" aria-label={emoji ? 'لوحة المفاتيح' : 'إيموجي'} onClick={() => { setEmoji(!emoji); if (emoji) taRef.current?.focus() }}>{emoji ? <Keyboard className="w-6 h-6" strokeWidth={1.75} /> : <Smile className="w-6 h-6" strokeWidth={1.75} />}</button>
-            <textarea ref={taRef} className="wa-text" rows={1} dir="auto" placeholder="اكتب رسالة..." value={text} maxLength={MAX} onChange={e => typed(e.target.value)} onFocus={() => setEmoji(false)}
-              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth >= 768) { e.preventDefault(); send() } }} />
+            <div className="wa-ta" ref={taWrap}><div ref={ovRef} className="wa-ov" aria-hidden dir="auto"><Emo>{text}</Emo>{"\u200b"}</div><textarea ref={taRef} className="wa-text" rows={1} dir="auto" placeholder="اكتب رسالة..." value={text} maxLength={MAX} onChange={e => typed(e.target.value)} onFocus={() => setEmoji(false)} onScroll={e => { if (ovRef.current) ovRef.current.scrollTop = e.currentTarget.scrollTop }}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth >= 768) { e.preventDefault(); send() } }} /></div>
             <label className="cursor-pointer p-2 opacity-80 self-end" aria-label="معرض الصور"><ImageIcon className="w-6 h-6" strokeWidth={1.75} /><input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => { pickImage(e.target.files?.[0]); e.target.value = '' }} /></label>
             <label className={`wa-cam cursor-pointer p-2 opacity-80 self-end ${hasText ? 'hide' : ''}`} aria-label="كاميرا"><Camera className="w-6 h-6" strokeWidth={1.75} /><input type="file" accept="image/*" capture="environment" hidden onChange={e => { pickImage(e.target.files?.[0]); e.target.value = '' }} /></label>
           </div>

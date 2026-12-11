@@ -1,0 +1,1 @@
+export const VAPID_PUBLIC_KEY = 'BJOYEfThkcZkB-QiPQM-VxszNOZfsQtd4MLKOu3BH90XPXa3trBuWVn-akrDvVcbjcCxcq1zpop-O5tSutlBdQw'

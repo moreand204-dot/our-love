@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider'
 import type { Song } from '../components/Player'
 import { Music, Play, Star } from 'lucide-react'
 import FilePicker from '../components/ui/FilePicker'
+import { askConfirm } from '../components/ui/Confirm'
 const EXT: Record<string, string> = { 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'audio/webm': 'webm', 'audio/wav': 'wav' }
 export default function Songs() {
   const { me } = useAuth(), [list, setList] = useState<Song[]>([]), [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [loading, setLoading] = useState(true)
@@ -24,7 +25,7 @@ export default function Songs() {
     if (error) { if (audio_path) await supabase.storage.from('songs').remove([audio_path]); setMsg('تعذّر الحفظ.') } else { form.reset(); load() }
     setBusy(false)
   }
-  async function del(s: Song) { if (!confirm(`حذف "${s.title}"؟`)) return; const { error } = await supabase.from('songs').delete().eq('id', s.id); if (!error) { if (s.audio_path) await supabase.storage.from('songs').remove([s.audio_path]); load() } }
+  async function del(s: Song) { if (!await askConfirm(`حذف "${s.title}"؟`)) return; const { error } = await supabase.from('songs').delete().eq('id', s.id); if (!error) { if (s.audio_path) await supabase.storage.from('songs').remove([s.audio_path]); load() } }
   async function makeDefault(s: Song) { const { error } = await supabase.rpc('set_default_song', { p: s.id }); error ? setMsg('تعذّر التعيين.') : load() }
   return (
     <main className="max-w-2xl mx-auto p-5 pb-40 space-y-4">

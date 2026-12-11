@@ -6,6 +6,8 @@ import Player from './Player'
 import LiquidNav from './LiquidNav'
 import { loadTheme } from '../lib/theme'
 import { Home, Sparkles, MessageCircle, Image as ImageIcon, Bell, Settings, Heart, type LucideIcon } from 'lucide-react'
+import { pushOn } from '../lib/push'
+import { handlePush } from '../lib/toast'
 const items: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/', label: 'الرئيسية', icon: Home }, { to: '/sections', label: 'الأقسام', icon: Sparkles }, { to: '/chat', label: 'الشات', icon: MessageCircle },
   { to: '/album', label: 'الألبوم', icon: ImageIcon }, { to: '/notifications', label: 'الإشعارات', icon: Bell }, { to: '/settings', label: 'الإعدادات', icon: Settings }]
@@ -17,7 +19,8 @@ function useUnread(uid?: string) {
     count()
     const ch = supabase.channel('notif-' + uid).on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${uid}` }, p => {
       count()
-      if (p.eventType === 'INSERT' && document.visibilityState === 'hidden' && 'Notification' in window && Notification.permission === 'granted') new Notification('OUR LOVE', { body: 'عندك إشعار جديد' })
+      if (p.eventType === 'INSERT' && document.visibilityState === 'hidden' && !pushOn() && 'Notification' in window && Notification.permission === 'granted') new Notification('OUR LOVE', { body: 'عندك إشعار جديد' })
+      if (p.eventType === 'INSERT' && !pushOn() && (p.new as { type?: string }).type === 'miss_you') handlePush({ title: '💗', body: 'وحشتك أوي', urgent: true, tag: 'miss', url: '/chat' })
     }).subscribe()
     return () => { supabase.removeChannel(ch) }
   }, [uid])

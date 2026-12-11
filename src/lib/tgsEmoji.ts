@@ -24,14 +24,17 @@ async function gunzip(buf: ArrayBuffer): Promise<string> {
   if (typeof DecompressionStream === 'undefined') throw new Error('no DecompressionStream')
   return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
 }
-const cache = new Map<string, Promise<string>>()
+const cache = new Map<string, Promise<string>>(), done = new Map<string, string>()
+export const peekTgsJson = (emoji: string) => done.get(emojiKey(emoji))
 export function loadTgsJson(emoji: string): Promise<string> {
   const key = emojiKey(emoji), file = map?.get(key)
   if (!file) return Promise.reject(new Error('not in map'))
   let p = cache.get(key)
-  if (!p) { p = fetch(`/emoji/${file}`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('fetch')))).then(gunzip); cache.set(key, p); p.catch(() => cache.delete(key)) }
+  if (!p) { p = fetch(`/emoji/${file}`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('fetch')))).then(gunzip).then(t => { done.set(key, t); return t }); cache.set(key, p); p.catch(() => cache.delete(key)) }
   return p
 }
-let lottieP: Promise<unknown> | null = null
+let lottieP: Promise<unknown> | null = null, lottieMod: unknown = null
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const loadLottie = (): Promise<any> => (lottieP ??= import('lottie-web/build/player/lottie_light').then(m => m.default ?? m))
+export const peekLottie = (): any => lottieMod
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const loadLottie = (): Promise<any> => (lottieP ??= import('lottie-web/build/player/lottie_light').then(m => (lottieMod = m.default ?? m)))

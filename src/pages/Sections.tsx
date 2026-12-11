@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import Love from '../components/Love'
+import Select from '../components/ui/Select'
+import ColorPicker from '../components/ui/ColorPicker'
+import { askConfirm } from '../components/ui/Confirm'
 export type Section = { id: string; slug: string; title: string; description: string; kind: string; accent_color: string; is_visible: boolean; can_view: string; can_write: string; sort_order: number }
 const KINDS: Record<string, string> = { text: 'نصوص وخواطر', quotes: 'اقتباسات', memories: 'ذكريات', wishlist: 'أمنيات', links: 'روابط', custom: 'مخصص' }
 export default function Sections() {
@@ -25,7 +28,7 @@ export default function Sections() {
   }
   async function toggle(s: Section) { await supabase.from('sections').update({ is_visible: !s.is_visible }).eq('id', s.id); load() }
   async function remove(s: Section) {
-    if (!confirm(`حذف قسم "${s.title}"؟ المنشورات هتفضل بدون قسم.`)) return
+    if (!await askConfirm(`حذف قسم "${s.title}"؟ المنشورات هتفضل بدون قسم.`)) return
     await supabase.from('sections').delete().eq('id', s.id); load()
   }
   return (
@@ -37,10 +40,10 @@ export default function Sections() {
         <input name="title" className="input" placeholder="اسم القسم" required maxLength={60} />
         <input name="description" className="input" placeholder="وصف القسم" maxLength={200} />
         <div className="grid grid-cols-2 gap-3">
-          <select name="kind" className="input">{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k} className="text-black">{v}</option>)}</select>
-          <input name="accent_color" type="color" defaultValue="#f472b6" className="input h-12 p-1" aria-label="اللون" />
-          <select name="can_view" className="input"><option value="both" className="text-black">يشوفه الاتنين</option><option value="owner" className="text-black">عبود فقط</option><option value="partner" className="text-black">رورو فقط</option></select>
-          <select name="can_write" className="input"><option value="both" className="text-black">يكتب فيه الاتنين</option><option value="owner" className="text-black">عبود فقط</option><option value="partner" className="text-black">رورو فقط</option></select>
+          <Select name="kind" title="نوع القسم" options={Object.entries(KINDS).map(([k, v]) => ({ value: k, label: String(v) }))} />
+          <ColorPicker name="accent_color" defaultValue="#f472b6" />
+          <Select name="can_view" title="مين يشوفه" options={[{ value: 'both', label: 'يشوفه الاتنين' }, { value: 'owner', label: 'عبود فقط' }, { value: 'partner', label: 'رورو فقط' }]} />
+          <Select name="can_write" title="مين يكتب فيه" options={[{ value: 'both', label: 'يكتب فيه الاتنين' }, { value: 'owner', label: 'عبود فقط' }, { value: 'partner', label: 'رورو فقط' }]} />
         </div><button className="btn w-full">حفظ</button></form>}
       {loading ? <p className="opacity-70 text-center">...</p> : list.length === 0 ? <p className="glass p-8 text-center opacity-80">مفيش أقسام لسه. ابدأ بأول قسم <Love /></p> :
         <div className="grid sm:grid-cols-2 gap-4">{list.map(s => (

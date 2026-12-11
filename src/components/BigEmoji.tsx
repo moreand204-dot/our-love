@@ -1,38 +1,46 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Emo from './Emo'
-import { loadLottie, loadTgsJson, reducedMotion, useTgsOn } from '../lib/tgsEmoji'
+import { hasTgs, loadLottie, loadTgsJson, peekLottie, peekTgsJson, reducedMotion, useTgsOn, useTgsReady } from '../lib/tgsEmoji'
 type Item = { goToAndStop: (v: number, f?: boolean) => void; goToAndPlay: (v: number, f?: boolean) => void; destroy: () => void; addEventListener: (n: string, f: () => void) => void }
+let alive = 0
 /**
- * إيموجي مفرد كبير بأنيميشن تيليجرام (TGS):
- * - بيتحمّل ملفه وقت ما يظهر على الشاشة بس، وبيتفك ضغطه ويتخزّن في الكاش
- * - بيشتغل مرة واحدة لما توصل رسالة جديدة، ويشتغل مرة تانية لما تدوس عليه هو بس
- * - لو حصل أي خطأ أو الحركة مقفولة أو prefers-reduced-motion: بيفضل الإيموجي الثابت
+ * إيموجي مفرد كبير:
+ * - لو له أنيميشن TGS: بيتبني من الكاش قبل أول رسم (مفيش فلاش لصورة الآيفون)، وبيفضل ثابت على شكل الأنيميشن طول الوقت
+ * - بيشتغل مرة واحدة لما توصل رسالة جديدة، ومرة مع كل ضغطة عليه هو بس
+ * - لو مفيش له أنيميشن أو حصل خطأ: بيظهر ثابت بشكل الآيفون
  */
 export default function BigEmoji({ text, live }: { text: string; live?: boolean }) {
-  const on = useTgsOn(), host = useRef<HTMLSpanElement>(null), root = useRef<HTMLSpanElement>(null), item = useRef<Item | null>(null), playing = useRef(false), [ready, setReady] = useState(false)
-  const animate = on && !reducedMotion()
-  const play = () => { const a = item.current; if (!a || playing.current) return; playing.current = true; navigator.vibrate?.(8); a.goToAndPlay(0, true) }
-  useEffect(() => {
-    const el = root.current, box = host.current; if (!el || !box || !animate) return
-    let dead = false, first = true
-    const destroy = () => { item.current?.destroy(); item.current = null; playing.current = false; box.replaceChildren(); setReady(false) }
-    const init = async () => {
+  useTgsReady()
+  const on = useTgsOn(), has = hasTgs(text), root = useRef<HTMLSpanElement>(null), host = useRef<HTMLSpanElement>(null), item = useRef<Item | null>(null), playing = useRef(false)
+  const [failed, setFailed] = useState(false), [ready, setReady] = useState(false), canPlay = useRef(true)
+  canPlay.current = on && !reducedMotion()
+  const play = () => { const a = item.current; if (!a || playing.current || !canPlay.current) return; playing.current = true; navigator.vibrate?.(8); a.goToAndPlay(0, true) }
+  useLayoutEffect(() => {
+    const el = root.current, box = host.current; if (!has || !el || !box) return
+    let dead = false, stopIO = () => {}
+    const make = (lottie: { loadAnimation: (o: object) => Item }, json: string) => {
+      if (dead || item.current) return
       try {
-        const [lottie, json] = await Promise.all([loadLottie(), loadTgsJson(text)]); if (dead || item.current) return
-        const a: Item = lottie.loadAnimation({ container: box, renderer: 'svg', loop: false, autoplay: false, animationData: JSON.parse(json), rendererSettings: { preserveAspectRatio: 'xMidYMid meet', progressiveLoad: true } })
+        const a = lottie.loadAnimation({ container: box, renderer: 'svg', loop: false, autoplay: false, animationData: JSON.parse(json), rendererSettings: { preserveAspectRatio: 'xMidYMid meet', progressiveLoad: true } })
         a.addEventListener('complete', () => { playing.current = false; a.goToAndStop(0, true) })
-        a.goToAndStop(0, true); item.current = a; setReady(true)
-        if (first && live) { first = false; play() }
-      } catch { /* بيفضل الإيموجي الثابت */ }
+        a.goToAndStop(0, true); item.current = a; alive++; setReady(true)
+        if (live) play()
+      } catch { setFailed(true) }
     }
-    const io = new IntersectionObserver(es => { for (const e of es) { if (e.isIntersecting) { if (!item.current) init() } else if (item.current) destroy() } }, { rootMargin: '300px' })
-    io.observe(el)
+    const lot = peekLottie(), js = peekTgsJson(text)
+    if (lot && js && alive < 80) make(lot, js)
+    else {
+      const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); Promise.all([loadLottie(), loadTgsJson(text)]).then(([l, j]) => make(l, j)).catch(() => setFailed(true)) } }, { rootMargin: '600px' })
+      io.observe(el); stopIO = () => io.disconnect()
+    }
     const h = () => play(); el.addEventListener('emo-play', h)
-    return () => { dead = true; io.disconnect(); el.removeEventListener('emo-play', h); destroy() }
-  }, [text, animate]) // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { dead = true; stopIO(); el.removeEventListener('emo-play', h); if (item.current) { item.current.destroy(); item.current = null; alive-- } playing.current = false; setReady(false) }
+  }, [text, has]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (failed) setReady(false) }, [failed])
+  const staticShown = !has || failed
   return (
-    <span ref={root} className="be" style={{ position: 'relative', display: 'inline-block', width: '1.22em', height: '1.22em' }}>
-      <span style={{ opacity: ready ? 0 : 1 }}><Emo>{text}</Emo></span>
+    <span ref={root} className="be" style={{ position: 'relative', display: 'inline-block', width: '1.22em', height: '1.22em', visibility: staticShown || ready ? 'visible' : 'hidden' }}>
+      {staticShown && <Emo>{text}</Emo>}
       <span ref={host} className="tgs-host" aria-hidden />
     </span>)
 }

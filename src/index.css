@@ -117,3 +117,18 @@ a.glass:active{transform:scale(.98)}
 
 .tgs-host{position:absolute;inset:0;display:block}
 .tgs-host svg{width:100%!important;height:100%!important;display:block}
+
+/* كتابة بإيموجي آيفون: طبقة خلف الـ textarea بنفس الخط والمقاسات، والنص الحقيقي شفاف والمؤشر ظاهر */
+.wa-ta{position:relative;flex:1;min-width:0;display:flex}
+.wa-ta .wa-text{position:relative;z-index:1;width:100%;color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--text)}
+.wa-ta .wa-text::selection{background:rgba(244,114,182,.35)}
+.wa-ov{position:absolute;inset:0;padding:.55rem .25rem;font:inherit;line-height:1.45;white-space:pre-wrap;overflow-wrap:break-word;overflow:hidden;pointer-events:none;color:var(--text)}
+.wa-ov .emo-img{width:var(--emo-w,1.2em);height:1.15em;vertical-align:-.2em;margin:0;object-fit:contain}
+.be:active{transform:scale(.94)}
+.be{transition:transform .15s}
+
+/* شريط تمرير (range) بتصميم الموقع */
+input[type=range]{-webkit-appearance:none;appearance:none;height:6px;border-radius:99px;background:rgba(255,255,255,.2);outline:none;touch-action:pan-y}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:99px;background:linear-gradient(135deg,var(--primary),var(--accent));border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:99px;background:linear-gradient(135deg,var(--primary),var(--accent));border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+input[type=range]::-moz-range-track{height:6px;border-radius:99px;background:rgba(255,255,255,.2)}

@@ -1,0 +1,16 @@
+{
+  "name": "OUR LOVE — عبود & رورو",
+  "short_name": "OUR LOVE",
+  "description": "عالمنا الصغير — حكايتنا وذكرياتنا في مكان واحد",
+  "lang": "ar", "dir": "rtl",
+  "start_url": "/", "scope": "/", "display": "standalone",
+  "background_color": "#0b1026", "theme_color": "#1a1038",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "الشات", "url": "/chat" }, { "name": "رحلتنا", "url": "/journey" }, { "name": "الألبوم", "url": "/album" }
+  ]
+}

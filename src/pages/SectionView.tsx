@@ -5,6 +5,8 @@ import { useAuth } from '../auth/AuthProvider'
 import type { Section } from './Sections'
 import { ArrowRight, Lock, Pin } from 'lucide-react'
 import Emo from '../components/Emo'
+import { askConfirm } from '../components/ui/Confirm'
+import Select from '../components/ui/Select'
 type Post = { id: string; author_id: string; title: string; body: string; visibility: 'private'|'shared'; is_pinned: boolean; created_at: string; updated_at: string }
 export default function SectionView() {
   const { slug } = useParams(), { me, partner } = useAuth()
@@ -27,7 +29,7 @@ export default function SectionView() {
     setMsg(''); form.reset(); load()
   }
   async function pin(p: Post) { await supabase.from('posts').update({ is_pinned: !p.is_pinned }).eq('id', p.id); load() }
-  async function del(p: Post) { if (confirm('حذف المنشور نهائيًا؟')) { await supabase.from('posts').delete().eq('id', p.id); load() } }
+  async function del(p: Post) { if (await askConfirm('حذف المنشور نهائيًا؟')) { await supabase.from('posts').delete().eq('id', p.id); load() } }
   if (state === 'loading') return <p className="p-10 text-center opacity-70">...</p>
   if (state === 'missing' || !sec) return <main className="p-10 text-center space-y-3"><p>القسم غير موجود أو غير متاح لك.</p><Link to="/sections" className="underline">رجوع</Link></main>
   const name = (id: string) => id === me?.id ? me.display_name : partner?.display_name ?? '—'
@@ -38,7 +40,7 @@ export default function SectionView() {
       {canWrite ? <form onSubmit={add} className="glass p-4 space-y-3">
         <input name="title" className="input" placeholder="العنوان" maxLength={120} />
         <textarea name="body" className="input min-h-28" placeholder="اكتب هنا..." required maxLength={20000} />
-        <div className="flex gap-3"><select name="visibility" className="input w-auto"><option value="shared" className="text-black">مشترك</option><option value="private" className="text-black">خاص بيا</option></select>
+        <div className="flex gap-3"><div className="w-36 shrink-0"><Select name="visibility" title="الظهور" options={[{ value: 'shared', label: 'مشترك' }, { value: 'private', label: 'خاص بيا' }]} /></div>
           <button className="btn flex-1" disabled={busy}>{busy ? '...' : 'نشر'}</button></div>
         {msg && <p role="alert" className="text-rose-300 text-sm">{msg}</p>}</form>
         : <p className="glass p-4 text-sm opacity-80">الكتابة في هذا القسم مش متاحة لحسابك.</p>}

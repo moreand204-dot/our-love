@@ -5,6 +5,9 @@ import { Check } from 'lucide-react'
 import Love from '../components/Love'
 import Emo from '../components/Emo'
 import Envelope from '../components/Envelope'
+import { askConfirm } from '../components/ui/Confirm'
+import FilePicker from '../components/ui/FilePicker'
+import DateTimePicker from '../components/ui/DateTimePicker'
 type S = { id: string; sender_id: string; recipient_id: string; body: string; image_path: string | null; reveal_at: string; opened_at: string | null; created_at: string }
 export default function Surprises() {
   const { me, partner } = useAuth(), [list, setList] = useState<S[]>([]), [urls, setUrls] = useState<Record<string, string>>({}), [fresh, setFresh] = useState<string | null>(null)
@@ -27,7 +30,7 @@ export default function Surprises() {
     setBusy(false)
   }
   async function open(s: S) { setFresh(s.id); if (!s.opened_at) { await supabase.from('surprise_messages').update({ opened_at: new Date().toISOString() }).eq('id', s.id); load() } }
-  async function del(s: S) { if (confirm('حذف الرسالة؟')) { await supabase.from('surprise_messages').delete().eq('id', s.id); if (s.image_path) await supabase.storage.from('media').remove([s.image_path]); load() } }
+  async function del(s: S) { if (await askConfirm('حذف الرسالة؟')) { await supabase.from('surprise_messages').delete().eq('id', s.id); if (s.image_path) await supabase.storage.from('media').remove([s.image_path]); load() } }
   const received = list.filter(x => x.recipient_id === me?.id), sent = list.filter(x => x.sender_id === me?.id)
   return (
     <main className="max-w-2xl mx-auto p-5 pb-40 space-y-5">
@@ -41,8 +44,8 @@ export default function Surprises() {
           ) : <Envelope key={s.id} label={`رسالة جديدة من ${partner?.display_name ?? ''} — افتحها`} onOpen={() => open(s)} />)}</section>
       <form onSubmit={send} className="glass p-4 space-y-3"><h2 className="font-bold">اكتب رسالة لـ {partner?.display_name ?? '...'}</h2>
         <textarea name="body" className="input min-h-28" required maxLength={20000} placeholder="رسالتك..." />
-        <label className="text-sm opacity-80 block">صورة (اختياري)<input name="image" type="file" accept="image/jpeg,image/png,image/webp" className="block mt-1" /></label>
-        <label className="text-sm opacity-80 block">موعد الظهور (فاضي = فورًا)<input name="when" type="datetime-local" className="input mt-1" /></label>
+        <FilePicker name="image" accept="image/jpeg,image/png,image/webp" label="صورة للرسالة (اختياري)" />
+        <DateTimePicker name="when" placeholder="موعد الظهور (فاضي = فورًا)" />
         <button className="btn w-full" disabled={busy || !partner}>{busy ? '...' : 'إرسال'}</button>{msg && <p role="status" className={`text-sm ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{msg.s}</p>}</form>
       {sent.length > 0 && <section className="space-y-2"><h2 className="text-sm opacity-70">اللي بعتّها</h2>
         {sent.map(s => <div key={s.id} className="glass p-3 flex justify-between gap-3"><div className="min-w-0"><p className="truncate">{s.body}</p>

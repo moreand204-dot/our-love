@@ -8,6 +8,7 @@ import FilePicker from '../components/ui/FilePicker'
 import Love from '../components/Love'
 import Emo from '../components/Emo'
 import { Sparkles, Heart, Plane, Gift, HeartHandshake, PartyPopper, Flag, Image as ImageIcon, Trophy, Route, Plus, ArrowDownUp, Star, CalendarDays } from 'lucide-react'
+import { askConfirm } from '../components/ui/Confirm'
 type Kind = 'first' | 'moment' | 'trip' | 'gift' | 'promise' | 'celebration'
 type Ms = { id: string; title: string; description: string; happened_on: string; kind: Kind; photo_path: string | null; created_by: string }
 type Photo = { id: string; path: string; title: string; taken_on: string | null; kind?: 'image' | 'video'; thumb_path?: string | null }
@@ -56,7 +57,7 @@ export default function Journey() {
     if (error) { if (photo_path) await supabase.storage.from('media').remove([photo_path]); setMsg('تعذّر الحفظ.') } else { form.reset(); setAdding(false); load() }
     setBusy(false)
   }
-  async function del(x: Ms) { if (!confirm(`حذف "${x.title}"؟`)) return; const { error } = await supabase.from('milestones').delete().eq('id', x.id); if (!error) { if (x.photo_path) await supabase.storage.from('media').remove([x.photo_path]); load() } }
+  async function del(x: Ms) { if (!await askConfirm(`حذف "${x.title}"؟`)) return; const { error } = await supabase.from('milestones').delete().eq('id', x.id); if (!error) { if (x.photo_path) await supabase.storage.from('media').remove([x.photo_path]); load() } }
   const who = (id: string) => id === me?.id ? me.display_name : partner?.display_name ?? ''
   const c = start ? since(start) : null
   return (

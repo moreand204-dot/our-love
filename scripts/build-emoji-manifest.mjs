@@ -1,7 +1,7 @@
 // يبني public/emoji/manifest.json من أسماء ملفات .tgs
 // - لو اسم الملف فيه الإيموجي نفسه (مثل 001_❤.tgs) بيتحوّل لاسم بالهيكس (001_2764.tgs)
 // - المفتاح بيتحسب بدون FE0F عشان ❤ و ❤️ يبقوا نفس الإيموجي
-// - ملفات فيها expressions أو text layers بتتحط في skip (لأن lottie_light مش بيدعمها)
+// - ملفات فيها expressions أو text layers بتتسجل في risky للمعلومية بس (بتتحمّل عادي، ولو فشلت بيرجع الإيموجي الثابت)
 import { readdirSync, readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { join, dirname } from 'node:path'
@@ -18,12 +18,12 @@ for (const f of readdirSync(dir).filter(x => x.endsWith('.tgs')).sort()) {
   entries.push({ n: Number(num), name, key: tokens.filter(t => t !== 'fe0f').join('_') })
 }
 entries.sort((a, b) => a.n - b.n)
-const files = {}, skip = []
+const files = {}, risky = []
 for (const e of entries) {
-  if (files[e.key] || skip.includes(e.key)) continue
+  if (files[e.key]) continue
   let bad = false
   try { const s = gunzipSync(readFileSync(join(dir, e.name))).toString('utf8'); bad = /"ty":5\b/.test(s) || /"x":"/.test(s) } catch { bad = true }
-  if (bad) skip.push(e.key); else files[e.key] = e.name
+  files[e.key] = e.name; if (bad) risky.push(e.key)
 }
-writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ version: 1, count: Object.keys(files).length, files, skip }))
-console.log(`emoji manifest: ${Object.keys(files).length} animated, ${skip.length} skipped`)
+writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ version: 1, count: Object.keys(files).length, files, risky }))
+console.log(`emoji manifest: ${Object.keys(files).length} animated, ${risky.length} risky (still enabled)`)

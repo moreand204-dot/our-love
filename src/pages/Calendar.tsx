@@ -6,6 +6,8 @@ import { CalendarDays, Repeat, ArrowRight, ArrowLeft, Circle } from 'lucide-reac
 import Love from '../components/Love'
 import DatePicker from '../components/ui/DatePicker'
 import Select from '../components/ui/Select'
+import { askConfirm } from '../components/ui/Confirm'
+import ColorPicker from '../components/ui/ColorPicker'
 type Ev = { id: string; title: string; description: string; event_date: string; color: string; repeat: 'none' | 'yearly' | 'monthly'; created_by: string }
 const DAYS = ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'], MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
 export default function Calendar() {
@@ -19,7 +21,7 @@ export default function Calendar() {
     const { error } = await supabase.from('calendar_events').insert({ title: String(f.get('title')).trim(), description: String(f.get('description')).trim(), event_date: f.get('date'), color: f.get('color'), repeat: f.get('repeat'), created_by: me!.id })
     if (error) return setMsg('تعذّر الحفظ.'); setMsg(''); form.reset(); load()
   }
-  async function del(ev: Ev) { if (confirm(`حذف "${ev.title}"؟`)) { await supabase.from('calendar_events').delete().eq('id', ev.id); load() } }
+  async function del(ev: Ev) { if (await askConfirm(`حذف "${ev.title}"؟`)) { await supabase.from('calendar_events').delete().eq('id', ev.id); load() } }
   const shift = (d: number) => { let nm = m + d, ny = y; if (nm < 1) { nm = 12; ny-- } if (nm > 12) { nm = 1; ny++ } setM(nm); setY(ny); setSel(null) }
   const n = dim(y, m), lead = (new Date(y, m - 1, 1).getDay() + 1) % 7   // السبت أول الأسبوع
   const on = (d: number) => evs.filter(e => occurs(e, y, m, d))
@@ -50,7 +52,7 @@ export default function Calendar() {
             {e.created_by === me?.id && <button onClick={() => del(e)} className="text-xs text-rose-300 underline">حذف</button>}</div>)}</section>
       <form onSubmit={add} className="glass p-4 space-y-3"><h2 className="font-bold">+ مناسبة جديدة</h2>
         <input name="title" className="input" placeholder="العنوان" required maxLength={100} /><input name="description" className="input" placeholder="وصف (اختياري)" maxLength={300} />
-        <div className="grid grid-cols-3 gap-3"><div className="col-span-2"><DatePicker name="date" placeholder="تاريخ المناسبة" required /></div><input name="color" type="color" defaultValue="#f472b6" className="input h-12 p-1" aria-label="اللون" /></div>
+        <div className="grid grid-cols-3 gap-3"><div className="col-span-2"><DatePicker name="date" placeholder="تاريخ المناسبة" required /></div><ColorPicker name="color" defaultValue="#f472b6" /></div>
         <Select name="repeat" title="التكرار" options={[{ value: 'none', label: 'مرة واحدة' }, { value: 'yearly', label: 'كل سنة' }, { value: 'monthly', label: 'كل شهر' }]} />
         <button className="btn w-full">حفظ</button>{msg && <p role="alert" className="text-rose-300 text-sm">{msg}</p>}</form>
     </main>)

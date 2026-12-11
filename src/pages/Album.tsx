@@ -12,6 +12,7 @@ import CardStack from '../components/CardStack'
 import AlbumTile from '../components/AlbumTile'
 import { IMG, VID, MAX_IMG, MAX_VID, extOf, videoThumb } from '../lib/media'
 import { Plus, Play, X, ChevronLeft, ChevronRight, Trash2, Pencil, Check, Image as ImageIcon, Film, ArrowRight } from 'lucide-react'
+import { askConfirm } from '../components/ui/Confirm'
 type Album = { id: string; title: string; description: string }
 type Photo = { id: string; album_id: string | null; uploader_id: string; path: string; title: string; description: string; taken_on: string | null; created_at: string; kind?: 'image' | 'video'; thumb_path?: string | null }
 type Filter = 'all' | 'image' | 'video'
@@ -61,7 +62,7 @@ export default function AlbumPage() {
     setBusy(false)
   }
   async function del(p: Photo) {
-    if (!confirm(p.kind === 'video' ? 'حذف الفيديو نهائيًا؟' : 'حذف الصورة نهائيًا؟')) return
+    if (!await askConfirm(p.kind === 'video' ? 'حذف الفيديو نهائيًا؟' : 'حذف الصورة نهائيًا؟')) return
     const { error } = await supabase.from('photos').delete().eq('id', p.id)
     if (!error) { await supabase.storage.from('media').remove([p.path, ...(p.thumb_path ? [p.thumb_path] : [])]); setOpen(null); load() }
   }

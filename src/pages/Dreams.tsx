@@ -5,6 +5,7 @@ import Love from '../components/Love'
 import Emo from '../components/Emo'
 import { fmtDate } from '../components/ui/DatePicker'
 import { Star, Circle, CheckCircle2, Trash2 } from 'lucide-react'
+import { askConfirm } from '../components/ui/Confirm'
 type Dream = { id: string; title: string; note: string; done_on: string | null; created_by: string; created_at: string }
 const today = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` }
 export default function Dreams() {
@@ -18,7 +19,7 @@ export default function Dreams() {
     if (error) return setMsg('تعذّر الحفظ.'); setMsg(''); form.reset(); load()
   }
   async function toggle(d: Dream) { const { error } = await supabase.from('dreams').update({ done_on: d.done_on ? null : today() }).eq('id', d.id); if (!error) load() }
-  async function del(d: Dream) { if (confirm(`حذف "${d.title}"؟`)) { await supabase.from('dreams').delete().eq('id', d.id); load() } }
+  async function del(d: Dream) { if (await askConfirm(`حذف "${d.title}"؟`)) { await supabase.from('dreams').delete().eq('id', d.id); load() } }
   const who = (id: string) => id === me?.id ? me.display_name : partner?.display_name ?? ''
   const done = list.filter(d => d.done_on), todo = list.filter(d => !d.done_on), pct = list.length ? Math.round(done.length / list.length * 100) : 0
   const row = (d: Dream) => <div key={d.id} className="glass p-3 flex items-start gap-3">

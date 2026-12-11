@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthProvider'
 import Love from '../components/Love'
 import Emo from '../components/Emo'
 import { Heart, Trash2, Mail } from 'lucide-react'
+import { askConfirm } from '../components/ui/Confirm'
 type R = { id: string; body: string; created_by: string; created_at: string }
 export default function Reasons() {
   const { me, partner } = useAuth()
@@ -16,7 +17,7 @@ export default function Reasons() {
     setBusy(true); const { error } = await supabase.from('reasons').insert({ body, created_by: me!.id }); setBusy(false)
     if (error) return setMsg('تعذّر الحفظ.'); setMsg(''); form.reset(); load()
   }
-  async function del(r: R) { if (confirm('حذف السبب ده؟')) { await supabase.from('reasons').delete().eq('id', r.id); load() } }
+  async function del(r: R) { if (await askConfirm('حذف السبب ده؟')) { await supabase.from('reasons').delete().eq('id', r.id); load() } }
   const who = (id: string) => id === me?.id ? me.display_name : partner?.display_name ?? ''
   return (
     <main className="max-w-2xl mx-auto p-5 pb-40 space-y-5">

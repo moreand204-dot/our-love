@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { PRESETS, Tokens, applyTheme, cached, loadTheme } from '../lib/theme'
 import { Palette } from 'lucide-react'
 import Love from '../components/Love'
+import ColorPicker from '../components/ui/ColorPicker'
 export default function ThemePage() {
   const { me } = useAuth(), [t, setT] = useState<Tokens>(cached() ?? PRESETS['Pink Galaxy']), [msg, setMsg] = useState<{ ok: boolean; s: string } | null>(null), [name, setName] = useState('ثيمي')
   const saved = useRef<Tokens | null>(cached())
@@ -22,7 +23,7 @@ export default function ThemePage() {
       <p className="text-xs opacity-70">أي تغيير هنا معاينة فقط لحد ما تضغط "حفظ وتفعيل".</p>
       <div className="flex flex-wrap gap-2">{Object.entries(PRESETS).map(([n, p]) => <button key={n} onClick={() => { setName(n); change(p) }} className="glass px-3 py-2 text-sm" style={{ borderColor: p.primary }}>{n}</button>)}</div>
       <section className="glass p-4 space-y-3">
-        <div className="grid grid-cols-5 gap-2">{colors.map(([k, l]) => <label key={k} className="text-[11px] text-center opacity-90">{l}<input type="color" value={t[k] as string} onChange={e => change({ [k]: e.target.value } as Partial<Tokens>)} className="w-full h-10 bg-transparent" /></label>)}</div>
+        <div className="grid grid-cols-5 gap-2">{colors.map(([k, l]) => <div key={k} className="text-[11px] text-center opacity-90 space-y-1"><span>{l}</span><ColorPicker value={t[k] as string} onChange={v => change({ [k]: v } as Partial<Tokens>)} className="!h-10" /></div>)}</div>
         <label className="text-sm block">شفافية الزجاج<input type="range" min=".02" max=".3" step=".01" value={t.glass} onChange={e => change({ glass: +e.target.value })} className="w-full" /></label>
         <label className="text-sm block">استدارة الزوايا<input type="range" min="0" max="36" value={t.radius} onChange={e => change({ radius: +e.target.value })} className="w-full" /></label>
         <input className="input" value={name} onChange={e => setName(e.target.value)} maxLength={60} placeholder="اسم الثيم" />
