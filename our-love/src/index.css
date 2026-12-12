@@ -132,3 +132,6 @@ input[type=range]{-webkit-appearance:none;appearance:none;height:6px;border-radi
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:99px;background:linear-gradient(135deg,var(--primary),var(--accent));border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
 input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:99px;background:linear-gradient(135deg,var(--primary),var(--accent));border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
 input[type=range]::-moz-range-track{height:6px;border-radius:99px;background:rgba(255,255,255,.2)}
+
+.chat-lock,.chat-lock body{overflow:hidden;overscroll-behavior:none;height:100%}
+.wa-chat{overflow-anchor:auto}

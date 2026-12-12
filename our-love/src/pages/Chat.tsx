@@ -15,7 +15,7 @@ import { askConfirm } from '../components/ui/Confirm'
 type Att = { id: string; message_id: string; path: string; mime: string; duration_ms: number | null }
 type Msg = { id: string; client_id: string; sender_id: string; body: string | null; kind: 'text' | 'image' | 'file' | 'voice'; reply_to: string | null
   delivered_at: string | null; read_at: string | null; deleted_at: string | null; created_at: string; message_attachments?: Att[] }
-type Pending = { client_id: string; body: string; reply_to: string | null; failed: boolean }
+type Pending = { client_id: string; body: string; reply_to: string | null; failed: boolean; at?: number }
 const SEL = '*, message_attachments(*)'
 const MAX = 20000, COLLAPSE = 900
 const dayLabel = (iso: string) => { const d = new Date(iso), t = new Date(), y = new Date(); y.setDate(t.getDate() - 1); const same = (a: Date, b: Date) => a.toDateString() === b.toDateString(); return same(d, t) ? 'النهارده' : same(d, y) ? 'امبارح' : d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }) }
@@ -55,8 +55,8 @@ export default function Chat() {
   const [online, setOnline] = useState(false), [typing, setTyping] = useState(false), [err, setErr] = useState('')
   const [rec, setRec] = useState<'idle' | 'rec' | 'paused'>('idle'), [secs, setSecs] = useState(0)
   const chRef = useRef<ReturnType<typeof supabase.channel> | null>(null)
-  const recRef = useRef<MediaRecorder | null>(null), chunks = useRef<Blob[]>([]), recMime = useRef(''), sendOnStop = useRef(true), lastTyping = useRef(0)
-  const [hasMore, setHasMore] = useState(false), [loadingOld, setLoadingOld] = useState(false), scRef = useRef<HTMLDivElement>(null), keepH = useRef<number | null>(null), skipScroll = useRef(false)
+  const recRef = useRef<MediaRecorder | null>(null), chunks = useRef<Blob[]>([]), recMime = useRef(''), sendOnStop = useRef(true), lastTyping = useRef(0), lastPing = useRef(0)
+  const [hasMore, setHasMore] = useState(false), [loadingOld, setLoadingOld] = useState(false), scRef = useRef<HTMLDivElement>(null), innerRef = useRef<HTMLDivElement>(null), stick = useRef(true)
   const endRef = useRef<HTMLDivElement>(null), pendRef = useRef(pending), taRef = useRef<HTMLTextAreaElement>(null)
   const tgsReady = useTgsReady(), ovRef = useRef<HTMLDivElement>(null), taWrap = useRef<HTMLDivElement>(null)
   useEffect(() => { loadManifest(); loadLottie().catch(() => {}) }, [])
@@ -72,7 +72,7 @@ export default function Chat() {
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('messages').select(SEL).order('created_at', { ascending: false }).limit(60)
     if (error) setErr('تعذّر تحميل الرسائل.'); else { setMsgs(((data as Msg[]) ?? []).reverse()); setHasMore((data?.length ?? 0) >= 60) }
-    setTimeout(() => { ready.current = true }, 800)
+    requestAnimationFrame(() => toBottom()); setTimeout(() => toBottom(), 350); setTimeout(() => { ready.current = true }, 800)
   }, [])
 
   useEffect(() => { localStorage.setItem(pKey, JSON.stringify(pending)) }, [pending, pKey])
@@ -105,37 +105,47 @@ export default function Chat() {
     const { data, error } = await supabase.from('messages').select(SEL).lt('created_at', msgs[0].created_at).order('created_at', { ascending: false }).limit(size)
     if (error) { setErr('تعذّر تحميل الرسائل الأقدم.'); setHasMore(false); setLoadingOld(false); return }
     const older = ((data as Msg[]) ?? []).reverse(); older.forEach(m => known.current.add(m.id))
-    keepH.current = scRef.current?.scrollHeight ?? null; skipScroll.current = true
-    startTransition(() => { setMsgs(l => { const ids = new Set(l.map(x => x.id)); return [...older.filter(x => !ids.has(x.id)), ...l] }) })
+    setMsgs(l => { const ids = new Set(l.map(x => x.id)); return [...older.filter(x => !ids.has(x.id)), ...l] })
     setHasMore((data?.length ?? 0) >= size); setLoadingOld(false)
   }
   useEffect(() => { if (!hasMore || loadingOld || !msgs.length) return; const t = setTimeout(() => loadOlder(400), 350); return () => clearTimeout(t) }, [hasMore, loadingOld, msgs.length])
-  useLayoutEffect(() => { const sc = scRef.current; if (sc && keepH.current !== null) { sc.scrollTop += sc.scrollHeight - keepH.current; keepH.current = null } }, [msgs])
-  useEffect(() => { if (skipScroll.current) { skipScroll.current = false; return } endRef.current?.scrollIntoView({ block: 'end', behavior: ready.current ? 'smooth' : 'auto' }) }, [msgs.length, pending.length, typing])
+  const lastMsg = msgs[msgs.length - 1], lastId = lastMsg?.id, lastMine = lastMsg?.sender_id === me?.id
+  function toBottom(smooth = false) { const sc = scRef.current; if (sc) sc.scrollTo({ top: sc.scrollHeight, behavior: smooth ? 'smooth' : 'auto' }) }
+  useEffect(() => { if (!ready.current) { toBottom(); return } if (stick.current || lastMine) toBottom(true) }, [lastId, pending.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { // لو المحتوى كبر (صورة اتحمّلت، مؤشر الكتابة، الكيبورد) وإنت تحت، يفضل ثابت تحت
+    const sc = scRef.current, inner = innerRef.current; if (!sc || !inner) return
+    const ro = new ResizeObserver(() => { if (stick.current) toBottom() }); ro.observe(inner); ro.observe(sc); return () => ro.disconnect()
+  }, [])
+  useEffect(() => { const el = document.documentElement; el.classList.add('chat-lock'); return () => el.classList.remove('chat-lock') }, [])
   useLayoutEffect(() => { const t = taRef.current, w = taWrap.current; if (!t || !w || w.dataset.m) return; const cs = getComputedStyle(t), sp = document.createElement('span'); sp.textContent = '😀'; sp.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font-size:${cs.fontSize};font-family:${cs.fontFamily};font-weight:${cs.fontWeight}`; document.body.appendChild(sp); const wd = sp.getBoundingClientRect().width; sp.remove(); if (wd > 4) { w.style.setProperty('--emo-w', wd + 'px'); w.dataset.m = '1' } }, [rec])
   useLayoutEffect(() => { const t = taRef.current; if (!t) return; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, innerHeight * 0.4) + 'px' }, [text, rec])
   function addEmoji(e: string) { const t = taRef.current, a = t?.selectionStart ?? text.length, b = t?.selectionEnd ?? text.length, v = text.slice(0, a) + e + text.slice(b); typed(v); requestAnimationFrame(() => { t?.focus(); t?.setSelectionRange(a + e.length, a + e.length) }) }
 
   async function push(p: Pending) {
-    const { data, error } = await supabase.from('messages').insert({ client_id: p.client_id, sender_id: me!.id, body: p.body, kind: 'text', reply_to: p.reply_to }).select(SEL).single()
-    if (error && error.code !== '23505') return setPending(l => l.map(x => x.client_id === p.client_id ? { ...x, failed: true } : x))
+    type R = { data: unknown; error: { code?: string } | null }
+    const req = supabase.from('messages').insert({ client_id: p.client_id, sender_id: me!.id, body: p.body, kind: 'text', reply_to: p.reply_to }).select(SEL).single() as unknown as Promise<R>
+    const res: R = await Promise.race([req, new Promise<R>(r => setTimeout(() => r({ data: null, error: { code: 'timeout' } }), 15000))])
+    if (res.error && res.error.code !== '23505') return setPending(l => l.map(x => x.client_id === p.client_id ? { ...x, failed: true } : x))
     setPending(l => l.filter(x => x.client_id !== p.client_id))
-    if (data) upsert(data as Msg); else load()
+    if (res.data) upsert(res.data as Msg); else load()
   }
+  const dropPending = (id: string) => setPending(l => l.filter(x => x.client_id !== id))
   function send() {
     const body = text.trim(); if (!body) return
     if (body.length > MAX) return setErr(`الرسالة أطول من ${MAX.toLocaleString('ar-EG')} حرف.`)
-    const p: Pending = { client_id: crypto.randomUUID(), body, reply_to: reply?.id ?? null, failed: false }
+    const p: Pending = { client_id: crypto.randomUUID(), body, reply_to: reply?.id ?? null, failed: false, at: Date.now() }
     setPending(l => [...l, p]); setText(''); setReply(null); setEmoji(false); setErr(''); push(p)
   }
   useEffect(() => { // إعادة المحاولة عند عودة الاتصال (نفس client_id يمنع التكرار)
     const f = () => pendRef.current.forEach(p => push({ ...p })); addEventListener('online', f); return () => removeEventListener('online', f)
   }, [])
   useEffect(() => { if (online) pending.filter(p => p.failed).forEach(p => push(p)) }, [online])
+  useEffect(() => { pendRef.current.forEach(p => { if (p.at && Date.now() - p.at < 600000) push({ ...p, failed: false }); else setPending(l => l.map(x => x.client_id === p.client_id ? { ...x, failed: true } : x)) }) }, []) // رسالة معلّقة من آخر 10 دقايق بتتبعت تاني؛ الأقدم بتظهر بزر إعادة محاولة وحذف
 
   function typed(v: string) {
     setText(v); const n = Date.now()
     if (n - lastTyping.current > 1500) { lastTyping.current = n; chRef.current?.send({ type: 'broadcast', event: 'typing', payload: {} }) }
+    if (v.trim() && !online && n - lastPing.current > 60000) { lastPing.current = n; supabase.rpc('send_typing').then(() => {}, () => {}) } // تنبيه "بيكتب" لو هي مش فاتحة الشات
   }
   async function sendFile(blob: Blob, kind: 'image' | 'voice', mime: string, duration?: number) {
     setErr('')
@@ -184,7 +194,7 @@ export default function Chat() {
           const newDay = !prev || new Date(prev.created_at).toDateString() !== new Date(m.created_at).toDateString(), tail = newDay || prev.sender_id !== m.sender_id
           if (!known.current.has(m.id)) { known.current.add(m.id); if (ready.current) anim.current.add(m.id) }
           return (
-            <div key={m.id} className="flex flex-col cv">
+            <div key={m.id} className={`flex flex-col ${i < msgs.length - 100 ? 'cv' : ''}`}>
               {newDay && <span className="wa-day">{dayLabel(m.created_at)}</span>}
               <div className={`wa-row ${mine ? 'mine self-start' : 'theirs self-end'} max-w-[86%] ${tail ? 'mt-2' : 'mt-0.5'} ${anim.current.has(m.id) ? 'wa-in' : ''}`}>
                 <div dir={dirOf(m.body ?? '')} className={big ? 'wa-emoji' : `wa-bubble ${mine ? 'mine' : 'theirs'} ${tail ? 'tail' : ''}`} onClick={e => { e.stopPropagation(); if (big) { e.currentTarget.querySelector('.be')?.dispatchEvent(new CustomEvent('emo-play')); return } setMenu(menu === m.id ? null : m.id) }} onContextMenu={e => { if (big) { e.preventDefault(); setMenu(menu === m.id ? null : m.id) } }}>
@@ -204,22 +214,24 @@ export default function Chat() {
         {pending.map(p => (
           <div key={p.client_id} className="wa-row mine self-start max-w-[86%] mt-0.5 wa-in">
             <div dir={dirOf(p.body)} className={emojiOnly(p.body) ? 'wa-emoji opacity-80' : 'wa-bubble mine opacity-80'}>{emojiOnly(p.body) ? <p className="wa-big leading-tight" style={{ fontSize: EMO_SIZE[emojiOnly(p.body)] }}><BigEmoji text={p.body.trim()} live /></p> : <LongText text={p.body} />}
-              <span className={emojiOnly(p.body) ? 'wa-pill' : 'wa-meta'}>{p.failed ? <button className="text-rose-300 flex items-center gap-1" onClick={() => { setPending(l => l.map(x => x.client_id === p.client_id ? { ...x, failed: false } : x)); push(p) }}><TriangleAlert className="w-3.5 h-3.5" aria-hidden />أعد المحاولة</button> : <Clock className="w-3.5 h-3.5" aria-label="جاري الإرسال" />}</span></div>
+              <span className={emojiOnly(p.body) ? 'wa-pill' : 'wa-meta'}>{p.failed ? <><button type="button" onClick={() => dropPending(p.client_id)} aria-label="حذف"><X className="w-3.5 h-3.5" /></button><button className="text-rose-300 flex items-center gap-1" onClick={() => { setPending(l => l.map(x => x.client_id === p.client_id ? { ...x, failed: false } : x)); push(p) }}><TriangleAlert className="w-3.5 h-3.5" aria-hidden />أعد المحاولة</button></> : <Clock className="w-3.5 h-3.5" aria-label="جاري الإرسال" />}</span></div>
           </div>))}
         {typing && <div className="wa-row theirs self-end mt-2 wa-in"><div className="wa-bubble theirs tail px-3 py-2.5 wa-dots" aria-label="بيكتب"><span /><span /><span /></div></div>}
   </>), [msgs, pending, typing, menu, me?.id, tgsReady])
 
   return (
-    <div className="wa-chat flex flex-col h-[100dvh] max-w-2xl mx-auto" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <div className="wa-chat fixed inset-0 flex flex-col max-w-2xl mx-auto" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <header className="glass glass-blur rounded-t-none p-2.5 flex items-center gap-3">
         <button type="button" onClick={goBack} aria-label="رجوع" className="p-2 -mr-1 rounded-full active:bg-white/10"><ArrowRight className="w-6 h-6" strokeWidth={2} /></button>
         <Avatar path={partner?.avatar_path} name={partner?.display_name ?? '؟'} size={42} />
         <div className="min-w-0 flex-1"><p className="font-bold leading-tight truncate">{partner?.display_name ?? 'الشات'}</p><p className={`text-xs ${online || typing ? '' : 'text-amber-300'} opacity-80`}>{status}</p></div>
       </header>
-      <div ref={scRef} className="flex-1 overflow-y-auto px-3 py-2 flex flex-col" onClick={() => { setMenu(null); setEmoji(false) }}>
+      <div ref={scRef} className="flex-1 overflow-y-auto px-3 py-2 flex flex-col" onScroll={e => { const t = e.currentTarget; stick.current = t.scrollHeight - t.scrollTop - t.clientHeight < 160 }} onClick={() => { setMenu(null); setEmoji(false) }}>
+        <div ref={innerRef} className="flex flex-col min-h-full">
         {msgs.length > 0 && <span className="wa-day">{hasMore ? 'جاري تحميل المحادثة كلها...' : 'بداية المحادثة'}</span>}
         {listNodes}
         <div ref={endRef} />
+        </div>
       </div>
       {err && <p role="alert" className="text-rose-300 text-xs px-4 py-1">{err}</p>}
       {reply && <div className="glass rounded-none px-4 py-1.5 text-xs flex justify-between items-center border-r-4" style={{ borderRightColor: 'var(--primary)' }}><span className="truncate">رد على: {reply.body ?? 'مرفق'}</span><button onClick={() => setReply(null)} aria-label="إلغاء الرد"><X className="w-4 h-4" /></button></div>}

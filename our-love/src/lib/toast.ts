@@ -23,6 +23,7 @@ export function showToast(title: string, body: string, urgent = false, url?: str
 }
 export function handlePush(d: { title?: string; body?: string; urgent?: boolean; url?: string; tag?: string }) {
   if (!d) return
+  if (d.tag === 'typing') return
   if (d.tag === 'msg' && location.pathname.startsWith('/chat')) return
   showToast(d.title || 'OUR LOVE', d.body || '', !!d.urgent, d.url)
 }
