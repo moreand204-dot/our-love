@@ -1,1 +1,1 @@
-export const VAPID_PUBLIC_KEY = 'BJOYEfThkcZkB-QiPQM-VxszNOZfsQtd4MLKOu3BH90XPXa3trBuWVn-akrDvVcbjcCxcq1zpop-O5tSutlBdQw'
+export const VAPID_PUBLIC_KEY = 'BMzgLxHSNpN8nnZNgLckMicoKuqFfjbMLwCPC9P7sR1ZsmjXcz3CijhvV64NXH_H3pZjnqUaioqvnHVtlMC1hs8'
